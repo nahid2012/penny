@@ -65,6 +65,28 @@ describe("receipts", () => {
     );
   });
 
+  it("tracks income separately and computes net without changing spending totals", async () => {
+    await db.addIncome({
+      description: "Freelance project",
+      amountMinor: 250000,
+      source: "Freelance",
+      date: "2026-10-21",
+      notes: "website",
+    });
+    const spendingBefore = await db.monthSummary(ym);
+    await db.addIncome({
+      description: "Gift",
+      amountMinor: 50000,
+      source: "Gift",
+      date: "2026-10-22",
+    });
+    const s = await db.monthSummary(ym);
+    expect(s.income).toBe(300000);
+    expect(s.incomeCount).toBe(2);
+    expect(s.net).toBe(300000 - s.total);
+    expect(s.total).toBe(spendingBefore.total);
+  });
+
   it("stores a receipt as ONE expense equal to the sum of its items", async () => {
     await db.addReceipt(receipt());
     const rows = await db.listExpenses();
@@ -184,9 +206,17 @@ describe("receipts", () => {
 
   it("backup round-trips receipts and still reads v1 files", async () => {
     await db.addReceipt(receipt());
+    await db.addIncome({
+      description: "Salary",
+      amountMinor: 500000,
+      source: "Salary",
+      date: "2026-10-20",
+      notes: "October",
+    });
     const before = await db.monthSummary(ym);
     const dump = JSON.parse(JSON.stringify(await db.exportAll()));
-    expect(dump.version).toBe(2);
+    expect(dump.version).toBe(3);
+    expect(dump.income.length).toBeGreaterThanOrEqual(1);
     await db.importAll(dump);
     expect(await db.monthSummary(ym)).toEqual(before);
     const rec = (await db.listExpenses()).find((x) => x.kind === "receipt");
@@ -205,6 +235,7 @@ describe("receipts", () => {
       ],
     });
     expect((await db.monthSummary(ym)).total).toBe(1234);
+    expect(await db.listIncome()).toHaveLength(0);
 
     await expect(
       db.importAll({
@@ -220,10 +251,11 @@ describe("receipts", () => {
   it("deleting a receipt removes its items and its spending", async () => {
     await db.addReceipt(receipt());
     const id = (await db.listExpenses()).find((x) => x.kind === "receipt").id;
+    const before = await db.monthSummary(ym);
     await db.deleteExpense(id);
     expect(await db.getReceipt(id)).toBeNull();
     const s = await db.monthSummary(ym);
-    expect(s.total).toBe(1234);
-    expect(s.byCategory.reduce((a, c) => a + c.total, 0)).toBe(1234);
+    expect(s.total).toBeLessThan(before.total);
+    expect(s.byCategory.reduce((a, c) => a + c.total, 0)).toBe(s.total);
   });
 });

@@ -1,4 +1,5 @@
 export const CURRENCY = { code: "BDT", symbol: "৳", minorPerMajor: 100 };
+export const INCOME_SOURCES = ["Salary", "Freelance", "Gift", "Other"];
 export const CATEGORIES = [
   "Food",
   "Transport",

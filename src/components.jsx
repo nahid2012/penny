@@ -64,6 +64,34 @@ export function ExpenseRow({ x, i = 0, onClick }) {
   );
 }
 
+export function TransactionRow({ x, i = 0, onClick }) {
+  if (x.type === "income") {
+    return (
+      <li style={{ "--i": Math.min(i, 10) }}>
+        <button
+          className="row"
+          onClick={() => {
+            tap();
+            onClick(x);
+          }}
+        >
+          <span className="icon" style={{ "--h": 145 }} aria-hidden>
+            +
+          </span>
+          <span className="row-main">
+            <span className="row-title">{x.description}</span>
+            <span className="row-sub">{`${formatDate(x.date)} · ${x.source}`}</span>
+          </span>
+          <span className="row-amount income-amount">
+            +{formatAmount(x.amountMinor)}
+          </span>
+        </button>
+      </li>
+    );
+  }
+  return <ExpenseRow x={x} i={i} onClick={onClick} />;
+}
+
 export function Empty({ title, hint }) {
   return (
     <div className="empty">

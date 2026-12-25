@@ -44,6 +44,15 @@ export default function AddChooser({ onPick, onClose }) {
             <small>Shopping list with items, prices and quantities</small>
           </span>
         </button>
+        <button className="choice" onClick={() => pick("income")}>
+          <span className="icon" style={{ "--h": 145 }} aria-hidden>
+            +
+          </span>
+          <span className="choice-text">
+            <strong>Income</strong>
+            <small>Salary, freelance work, gifts or other income</small>
+          </span>
+        </button>
         <button
           className="btn ghost"
           type="button"

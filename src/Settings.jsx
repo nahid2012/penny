@@ -32,9 +32,18 @@ export default function Settings({ onChanged }) {
       const file = e.target.files[0];
       e.target.value = "";
       if (!file) return;
+      let version = 1;
+      try {
+        const parsed = JSON.parse(await file.text());
+        version = parsed.version ?? 1;
+      } catch {
+        // restoreFromFile will show the standard validation message
+      }
       if (
         !window.confirm(
-          "Restoring replaces ALL current expenses with the backup. Continue?",
+          version === 1 || version === 2
+            ? "Restoring replaces ALL current expenses and income. This backup is v1/v2 and will clear income. Continue?"
+            : "Restoring replaces ALL current expenses and income with the backup. Continue?",
         )
       )
         return;

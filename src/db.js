@@ -59,6 +59,19 @@ const MIGRATIONS = [
      SELECT i.expense_id, e.expense_date, i.category_id, i.line_total_minor
        FROM expense_items i JOIN expenses e ON e.id = i.expense_id;
    PRAGMA user_version = 2;`,
+
+  `CREATE TABLE income (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+     amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+     source TEXT NOT NULL,
+     income_date TEXT NOT NULL,
+     notes TEXT,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE INDEX idx_income_date ON income(income_date);
+   PRAGMA user_version = 3;`,
 ];
 
 let initPromise;
@@ -223,6 +236,56 @@ export async function deleteExpense(id) {
   );
 }
 
+function validateIncome({ description, amountMinor, source, date }) {
+  if (!description?.trim()) throw new Error("Description is required.");
+  if (
+    !Number.isSafeInteger(amountMinor) ||
+    amountMinor <= 0 ||
+    amountMinor > MAX_AMOUNT_MINOR
+  )
+    throw new Error("Amount must be greater than zero.");
+  if (!source?.trim()) throw new Error("Choose a source.");
+  if (!isRealDate(date)) throw new Error("Date is invalid.");
+}
+
+export async function addIncome(i) {
+  validateIncome(i);
+  await db.run(
+    `INSERT INTO income (description, amount_minor, source, income_date, notes)
+     VALUES (?, ?, ?, ?, ?)`,
+    [
+      i.description.trim(),
+      i.amountMinor,
+      i.source.trim(),
+      i.date,
+      i.notes?.trim() || null,
+    ],
+  );
+}
+
+export async function updateIncome(id, i) {
+  validateIncome(i);
+  const r = await db.run(
+    `UPDATE income SET description = ?, amount_minor = ?, source = ?,
+       income_date = ?, notes = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+    [
+      i.description.trim(),
+      i.amountMinor,
+      i.source.trim(),
+      i.date,
+      i.notes?.trim() || null,
+      id,
+    ],
+  );
+  if (!r.changes?.changes) throw new Error("Income not found.");
+}
+
+export async function deleteIncome(id) {
+  const r = await db.run("DELETE FROM income WHERE id = ?", [id]);
+  if (!r.changes?.changes) throw new Error("Income not found.");
+}
+
 export async function addReceipt(r) {
   const { lines, total, headerCategoryId } = buildReceipt(r);
   await db.executeSet(
@@ -367,12 +430,91 @@ export async function listExpenses({
   return (await db.query(sql, all)).values;
 }
 
+export async function getIncome(id) {
+  return (
+    await db.query(
+      `SELECT id, description, amount_minor AS amountMinor,
+              source, income_date AS date, notes
+       FROM income WHERE id = ?`,
+      [id],
+    )
+  ).values?.[0] ?? null;
+}
+
+export async function listIncome({
+  from,
+  to,
+  search,
+  limit,
+} = {}) {
+  const where = [];
+  const args = [];
+  if (from) {
+    where.push("income_date >= ?");
+    args.push(from);
+  }
+  if (to) {
+    where.push("income_date < ?");
+    args.push(to);
+  }
+  if (search?.trim()) {
+    const q = like(search);
+    where.push(`(description LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\')`);
+    args.push(q, q);
+  }
+  let sql = `SELECT id, description, amount_minor AS amountMinor,
+                    amount_minor AS shareMinor, source, income_date AS date,
+                    notes, 'income' AS type
+             FROM income`;
+  if (where.length) sql += " WHERE " + where.join(" AND ");
+  sql += " ORDER BY income_date DESC, id DESC";
+  if (limit) {
+    sql += " LIMIT ?";
+    args.push(limit);
+  }
+  return (await db.query(sql, args)).values;
+}
+
+// One history list, with type in the key and category filtering expense-only.
+export async function listTransactions({
+  from,
+  to,
+  categoryId,
+  search,
+  type = "all",
+  limit,
+} = {}) {
+  const expenseRows =
+    type === "all" || type === "expenses"
+      ? await listExpenses({ from, to, categoryId, search })
+      : [];
+  const incomeRows =
+    type === "all" || type === "income"
+      ? categoryId
+        ? []
+        : await listIncome({ from, to, search })
+      : [];
+
+  const combined = [
+    ...expenseRows.map((x) => ({ ...x, type: "expense" })),
+    ...incomeRows,
+  ].sort((a, b) => b.date.localeCompare(a.date) || String(b.type).localeCompare(String(a.type)) || b.id - a.id);
+  return limit ? combined.slice(0, limit) : combined;
+}
+
 export async function monthSummary(ym) {
   const { from, to } = monthRange(ym);
   const total = (
     await db.query(
       `SELECT COALESCE(SUM(amount_minor), 0) AS total, COUNT(*) AS count
      FROM expenses WHERE expense_date >= ? AND expense_date < ?`,
+      [from, to],
+    )
+  ).values[0];
+  const income = (
+    await db.query(
+      `SELECT COALESCE(SUM(amount_minor), 0) AS total, COUNT(*) AS count
+       FROM income WHERE income_date >= ? AND income_date < ?`,
       [from, to],
     )
   ).values[0];
@@ -386,7 +528,14 @@ export async function monthSummary(ym) {
       [from, to],
     )
   ).values;
-  return { total: total.total, count: total.count, byCategory };
+  return {
+    total: total.total,
+    count: total.count,
+    income: income.total,
+    incomeCount: income.count,
+    net: income.total - total.total,
+    byCategory,
+  };
 }
 
 export async function exportAll() {
@@ -413,14 +562,30 @@ export async function exportAll() {
     if (!byExpense.has(expenseId)) byExpense.set(expenseId, []);
     byExpense.get(expenseId).push(it);
   }
+  const incomes = (
+    await db.query(
+      `SELECT id, description, amount_minor AS amountMinor, source,
+              income_date AS date, notes,
+              created_at AS createdAt
+       FROM income ORDER BY id`,
+    )
+  ).values;
   return {
     app: "penny",
-    version: 2,
+    version: 3,
     currency: CURRENCY.code,
     exportedAt: new Date().toISOString(),
     expenses: rows.map(({ id, ...x }) =>
       x.kind === "receipt" ? { ...x, items: byExpense.get(id) ?? [] } : x,
     ),
+    income: incomes.map((x) => ({
+      description: x.description,
+      amountMinor: x.amountMinor,
+      source: x.source,
+      date: x.date,
+      notes: x.notes,
+      createdAt: x.createdAt,
+    })),
   };
 }
 
@@ -430,13 +595,17 @@ export async function exportAll() {
 export async function importAll(data) {
   if (data?.app !== "penny" || !Array.isArray(data.expenses))
     throw new Error("This is not a Penny backup file.");
-  if ((data.version ?? 1) > 2)
+  const version = data.version ?? 1;
+  if (version > 3)
     throw new Error("This backup was made by a newer version of Penny.");
+  if (version === 3 && !Array.isArray(data.income))
+    throw new Error("This backup is missing income data.");
 
   const byName = new Map((await listCategories()).map((c) => [c.name, c.id]));
   const set = [
     { statement: "DELETE FROM expense_items", values: [] },
     { statement: "DELETE FROM expenses", values: [] },
+    { statement: "DELETE FROM income", values: [] },
   ];
 
   for (const [i, x] of data.expenses.entries()) {
@@ -497,6 +666,34 @@ export async function importAll(data) {
       }
     } catch (e) {
       throw new Error(`Row ${i + 1}: ${e.message}`, { cause: e });
+    }
+  }
+  if (version === 3) {
+    for (const [i, x] of data.income.entries()) {
+      try {
+        validateIncome({
+          description: x.description,
+          amountMinor: x.amountMinor,
+          source: x.source,
+          date: x.date,
+        });
+        set.push({
+          statement: `INSERT INTO income
+            (description, amount_minor, source, income_date, notes, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)`,
+          values: [
+            x.description.trim(),
+            x.amountMinor,
+            x.source.trim(),
+            x.date,
+            x.notes?.trim() || null,
+            x.createdAt ??
+              new Date().toISOString().slice(0, 19).replace("T", " "),
+          ],
+        });
+      } catch (e) {
+        throw new Error(`Income row ${i + 1}: ${e.message}`, { cause: e });
+      }
     }
   }
   await db.executeSet(set, true);

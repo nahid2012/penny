@@ -8,6 +8,7 @@ import ExpenseSheet from "./ExpenseSheet";
 import AddChooser from "./AddChooser";
 import ReceiptEditor from "./ReceiptEditor";
 import ReceiptView from "./ReceiptView";
+import IncomeSheet from "./IncomeSheet";
 import "./styles.css";
 import "./receipt.css";
 
@@ -20,6 +21,7 @@ export default function App() {
   const [tab, setTab] = useState("home");
   // null | { type: "pick" }
   //      | { type: "expense", expense: obj | null }
+  //      | { type: "income", income: obj | null }
   //      | { type: "receiptView", id }
   //      | { type: "receiptEdit", id: number | null }
   const [sheet, setSheet] = useState(null);
@@ -85,11 +87,13 @@ export default function App() {
 
   // Tapping a row: receipts open their detail view, plain expenses the sheet.
   const openRow = (x) =>
-    setSheet(
-      x.kind === "receipt"
-        ? { type: "receiptView", id: x.id }
-        : { type: "expense", expense: x },
-    );
+    x.type === "income"
+      ? setSheet({ type: "income", income: x })
+      : setSheet(
+          x.kind === "receipt"
+            ? { type: "receiptView", id: x.id }
+            : { type: "expense", expense: x },
+        );
   const changed = () => setVersion((v) => v + 1);
   const saved = (msg) => {
     setSheet(null);
@@ -154,9 +158,20 @@ export default function App() {
             setSheet(
               kind === "receipt"
                 ? { type: "receiptEdit", id: null }
-                : { type: "expense", expense: null },
+                : kind === "income"
+                  ? { type: "income", income: null }
+                  : { type: "expense", expense: null },
             )
           }
+        />
+      )}
+
+      {sheet?.type === "income" && (
+        <IncomeSheet
+          income={sheet.income}
+          onRegisterBackHandler={registerBackHandler}
+          onClose={() => setSheet(null)}
+          onSaved={saved}
         />
       )}
 

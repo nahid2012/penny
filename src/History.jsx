@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
-import { listExpenses } from "./db";
+import { listTransactions } from "./db";
 import { formatAmount, addDays, formatDate } from "./money";
-import { ExpenseRow, Empty } from "./components";
+import { TransactionRow, Empty } from "./components";
 
 export default function History({ cats, version, onEdit }) {
-  const [f, setF] = useState({ from: "", to: "", categoryId: "", search: "" });
+  const [f, setF] = useState({
+    from: "",
+    to: "",
+    categoryId: "",
+    search: "",
+    type: "all",
+  });
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -16,11 +22,12 @@ export default function History({ cats, version, onEdit }) {
         cancelled = true;
       };
     }
-    listExpenses({
+    listTransactions({
       from: f.from || undefined,
       to: f.to ? addDays(f.to, 1) : undefined, // "to" is inclusive in the UI
       categoryId: f.categoryId ? Number(f.categoryId) : undefined,
       search: f.search,
+      type: f.type,
     })
       .then((r) => {
         if (!cancelled) {
@@ -41,8 +48,12 @@ export default function History({ cats, version, onEdit }) {
   // (a receipt only contributes its matching items), so filtered totals add up.
   const invalidRange = f.from && f.to && f.from > f.to;
   const visibleRows = invalidRange ? [] : rows;
-  const total = visibleRows.reduce((sum, x) => sum + x.shareMinor, 0);
-  const filtered = f.from || f.to || f.categoryId || f.search;
+  const total = visibleRows.reduce(
+    (sum, x) => sum + (x.type === "income" ? x.amountMinor : x.shareMinor),
+    0,
+  );
+  const filtered =
+    f.from || f.to || f.categoryId || f.search || f.type !== "all";
   const period =
     f.from && f.to
       ? `${formatDate(f.from)} → ${formatDate(f.to)}`
@@ -79,11 +90,22 @@ export default function History({ cats, version, onEdit }) {
             </option>
           ))}
         </select>
+        <select value={f.type} onChange={set("type")}>
+          <option value="all">All</option>
+          <option value="expenses">Expenses</option>
+          <option value="income">Income</option>
+        </select>
         {filtered && (
           <button
             className="btn ghost small"
             onClick={() =>
-              setF({ from: "", to: "", categoryId: "", search: "" })
+              setF({
+                from: "",
+                to: "",
+                categoryId: "",
+                search: "",
+                type: "all",
+              })
             }
           >
             Clear filters
@@ -114,7 +136,12 @@ export default function History({ cats, version, onEdit }) {
       ) : (
         <ul className="list card">
           {visibleRows.map((x, i) => (
-            <ExpenseRow key={x.id} x={x} i={i} onClick={onEdit} />
+            <TransactionRow
+              key={`${x.type}-${x.id}`}
+              x={x}
+              i={i}
+              onClick={onEdit}
+            />
           ))}
         </ul>
       )}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { monthSummary, listExpenses } from "./db";
+import { monthSummary, listTransactions } from "./db";
 import {
   formatAmount,
   monthRange,
@@ -7,7 +7,7 @@ import {
   monthLabel,
   todayLocal,
 } from "./money";
-import { ExpenseRow, Empty, CategoryIcon } from "./components";
+import { TransactionRow, Empty, CategoryIcon } from "./components";
 import { useCountUp } from "./useCountUp";
 import { CATEGORY_STYLE } from "./config";
 import { tap } from "./haptics";
@@ -20,7 +20,7 @@ export default function Dashboard({ version, onEdit }) {
   const [recentError, setRecentError] = useState("");
   const previousMonth = useRef(month);
 
-  const animatedTotal = useCountUp(s?.total ?? 0);
+  const animatedTotal = useCountUp(s?.net ?? 0);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,7 +48,7 @@ export default function Dashboard({ version, onEdit }) {
         if (!cancelled) setSummaryError("Could not load this month's summary.");
       });
 
-    listExpenses({ from, to, limit: 5 })
+    listTransactions({ from, to, limit: 5 })
       .then((expenses) => {
         if (!cancelled) {
           setRecent(expenses);
@@ -108,26 +108,27 @@ export default function Dashboard({ version, onEdit }) {
       {s && (
         <div key={month} className="view">
           <section className="hero">
-            <span className="hero-label">Spent in {monthLabel(month)}</span>
+            <span className="hero-label">Net in {monthLabel(month)}</span>
 
             <span className="hero-amount">{formatAmount(animatedTotal)}</span>
 
             <span className="hero-sub">
-              {s.count} transaction{s.count === 1 ? "" : "s"}
+              Income {formatAmount(s.income)} · Spent {formatAmount(s.total)}
             </span>
           </section>
 
-          {s.count === 0 ? (
+          {s.count === 0 && s.incomeCount === 0 ? (
             <Empty
               title="Nothing recorded this month"
-              hint="Tap + to add an expense, or use ‹ › to look at another month."
+              hint="Tap + to add income or an expense, or use ‹ › to look at another month."
             />
           ) : (
             <>
-              <section className="card">
-                <h3>By category</h3>
+              {s.byCategory.length > 0 && (
+                <section className="card">
+                  <h3>By category</h3>
 
-                {s.byCategory.map((c) => {
+                  {s.byCategory.map((c) => {
                   const style =
                     CATEGORY_STYLE[c.category] ?? CATEGORY_STYLE.Other;
 
@@ -156,8 +157,9 @@ export default function Dashboard({ version, onEdit }) {
                       </div>
                     </div>
                   );
-                })}
-              </section>
+                  })}
+                </section>
+              )}
 
               <section className="card">
                 <h3>Recent</h3>
@@ -165,7 +167,12 @@ export default function Dashboard({ version, onEdit }) {
                 {recent.length > 0 ? (
                   <ul className="list">
                     {recent.map((x, i) => (
-                      <ExpenseRow key={x.id} x={x} i={i} onClick={onEdit} />
+                      <TransactionRow
+                        key={`${x.type}-${x.id}`}
+                        x={x}
+                        i={i}
+                        onClick={onEdit}
+                      />
                     ))}
                   </ul>
                 ) : (

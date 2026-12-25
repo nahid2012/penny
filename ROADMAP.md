@@ -30,11 +30,11 @@ Decisions already made:
 
 ## Phase 0: fixes
 
-- [ ] `shareBackup` reports success when the share sheet is cancelled. Return `null` on cancel and show "Backup cancelled."
-- [ ] The floating + button can cover the last row. Raise `.app` bottom padding from `96px` to `150px`.
-- [ ] A too-large price × quantity says "Total is too small". Give overflow its own message.
-- [ ] A corrupt restore file shows the raw parser error. Show "This file is not a valid Penny backup."
-- [ ] `formatAmount` must render negatives as `-৳500.00`. Add a test.
+- [x] `shareBackup` reports success when the share sheet is cancelled. Return `null` on cancel and show "Backup cancelled."
+- [x] The floating + button can cover the last row. Raise `.app` bottom padding from `96px` to `150px`.
+- [x] A too-large price × quantity says "Total is too small". Give overflow its own message.
+- [x] A corrupt restore file shows the raw parser error. Show "This file is not a valid Penny backup."
+- [x] `formatAmount` must render negatives as `-৳500.00`. Add a test.
 
 **Before Phase 1, ask the user to export a backup and keep a copy off the phone.**
 
@@ -131,3 +131,4 @@ Wallets, budgets, app lock, widgets, cloud sync, CSV export. Do not build these 
 2. Test, lint and build results.
 3. What the user should check on the phone.
 4. Anything you were unsure about.
+5. Update this file.

@@ -33,7 +33,9 @@ export async function restoreFromFile(file) {
   } catch (error) {
     if (
       error?.message === "This is not a Penny backup file." ||
-      error?.message?.startsWith("Row ")
+      error?.message === "This backup is missing income data." ||
+      error?.message?.startsWith("Row ") ||
+      error?.message?.startsWith("Income row ")
     ) {
       throw new Error("This file is not a valid Penny backup.", { cause: error });
     }
