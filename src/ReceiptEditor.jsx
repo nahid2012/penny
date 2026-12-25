@@ -43,6 +43,7 @@ const toDraft = (r) => ({
 export default function ReceiptEditor({
   cats,
   id,
+  presets = [],
   onClose,
   onSaved,
   onRegisterBackHandler,
@@ -99,6 +100,30 @@ export default function ReceiptEditor({
     const it = newItem(last?.categoryId ?? cats[0].id); // same category as the last item
     setFocusKey(it.key);
     update((d) => ({ ...d, items: [...d.items, it] }));
+  };
+
+  const applyPreset = (preset) => {
+    tap();
+    const item = {
+      ...newItem(preset.categoryId),
+      name: preset.label,
+      categoryId: preset.categoryId,
+      price:
+        preset.unitPriceMinor != null
+          ? (preset.unitPriceMinor / CURRENCY.minorPerMajor).toFixed(2)
+          : "",
+      qty: formatQuantity(preset.quantityMilli),
+    };
+    update((d) => {
+      const onlyBlank =
+        d.items.length === 1 &&
+        !d.items[0].name.trim() &&
+        !d.items[0].price.trim();
+      return {
+        ...d,
+        items: onlyBlank ? [item] : [...d.items, item],
+      };
+    });
   };
 
   const removeItem = (key) => {
@@ -367,6 +392,20 @@ export default function ReceiptEditor({
           );
         })}
 
+        {presets.length > 0 && (
+          <div className="preset-chips" aria-label="Receipt presets">
+            {presets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="preset-chip"
+                onClick={() => applyPreset(preset)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        )}
         <button type="button" className="btn add-item" onClick={addItem}>
           + Add item
         </button>

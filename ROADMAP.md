@@ -80,12 +80,12 @@ Check the Filesystem plugin's current documentation for Android permissions. Aft
 
 Example: "Office rickshaw, both ways" is Transport, price one way, quantity 2. These examples are illustrations; do not seed any.
 
-- Settings: add, edit, delete and reorder presets.
-- Add chooser: preset chips. Tapping one opens the expense sheet prefilled with today's date; one more tap saves. With no price, focus the amount field.
-- Receipt editor: preset chips above "+ Add item". Tapping adds an item with name, category, price and quantity filled in. If the only item is blank, replace it.
-- `ExpenseSheet` treats its `expense` prop as "editing", so pass prefill through a separate prop. An untouched prefill closes without a discard prompt.
+- [x] Settings: add, edit, delete and reorder presets.
+- [x] Add chooser: preset chips. Tapping one opens the expense sheet prefilled with today's date; one more tap saves. With no price, focus the amount field.
+- [x] Receipt editor: preset chips above "+ Add item". Tapping adds an item with name, category, price and quantity filled in. If the only item is blank, replace it.
+- [x] `ExpenseSheet` treats its `expense` prop as "editing", so pass prefill through a separate prop. An untouched prefill closes without a discard prompt.
 
-**Backup v4** adds `presets`.
+- [x] **Backup v4** adds `presets`.
 
 **Done when**
 

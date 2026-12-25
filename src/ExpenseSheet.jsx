@@ -1,21 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
 import { addExpense, updateExpense, deleteExpense } from "./db";
-import { parseAmount, formatAmount, todayLocal } from "./money";
+import { parseAmount, formatAmount, todayLocal, lineTotal } from "./money";
 import { CURRENCY } from "./config";
 import { success, warn } from "./haptics";
 
 export default function ExpenseSheet({
   cats,
   expense,
+  prefill,
   onClose,
   onSaved,
   onRegisterBackHandler,
 }) {
   const initialAmount = expense
     ? (expense.amountMinor / CURRENCY.minorPerMajor).toFixed(2)
+    : prefill?.unitPriceMinor != null
+      ? ((lineTotal(prefill.unitPriceMinor, prefill.quantityMilli) ?? 0) /
+          CURRENCY.minorPerMajor).toFixed(2)
     : "";
-  const initialCategoryId = expense?.categoryId ?? cats[0].id;
+  const initialCategoryId =
+    expense?.categoryId ?? prefill?.categoryId ?? cats[0].id;
   const initialDate = expense?.date ?? todayLocal();
+  const initialDescription = expense?.description ?? prefill?.label ?? "";
   const [f, setF] = useState(
     expense
       ? {
@@ -25,8 +31,8 @@ export default function ExpenseSheet({
           date: initialDate,
         }
       : {
-          description: "",
-          amount: "",
+          description: initialDescription,
+          amount: initialAmount,
           categoryId: initialCategoryId,
           date: initialDate,
         },
@@ -47,7 +53,12 @@ export default function ExpenseSheet({
       f.amount !== initialAmount ||
       Number(f.categoryId) !== expense.categoryId ||
       f.date !== expense.date
-    : Boolean(f.description.trim() || f.amount.trim());
+    : prefill
+      ? f.description !== initialDescription ||
+        f.amount !== initialAmount ||
+        Number(f.categoryId) !== initialCategoryId ||
+        f.date !== initialDate
+      : Boolean(f.description.trim() || f.amount.trim());
 
   const requestClose = useCallback(() => {
     if (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App as CapacitorApp } from "@capacitor/app";
-import { initDb, listCategories } from "./db";
+import { initDb, listCategories, listPresets } from "./db";
 import Dashboard from "./Dashboard";
 import History from "./History";
 import Settings from "./Settings";
@@ -19,6 +19,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [cats, setCats] = useState([]);
+  const [presets, setPresets] = useState([]);
   const [tab, setTab] = useState("home");
   // null | { type: "pick" }
   //      | { type: "expense", expense: obj | null }
@@ -58,6 +59,7 @@ export default function App() {
     (async () => {
       await initDb();
       setCats(await listCategories());
+      setPresets(await listPresets());
       setReady(true);
       await runAutoBackup();
     })().catch((e) => setError(e.message));
@@ -111,7 +113,10 @@ export default function App() {
             ? { type: "receiptView", id: x.id }
             : { type: "expense", expense: x },
         );
-  const changed = () => setVersion((v) => v + 1);
+  const changed = () => {
+    setVersion((v) => v + 1);
+    listPresets().then(setPresets).catch(() => {});
+  };
   const saved = (msg) => {
     setSheet(null);
     changed();
@@ -128,7 +133,13 @@ export default function App() {
         {tab === "history" && (
           <History cats={cats} version={version} onEdit={openRow} />
         )}
-        {tab === "settings" && <Settings onChanged={changed} />}
+        {tab === "settings" && (
+          <Settings
+            cats={cats}
+            presets={presets}
+            onChanged={changed}
+          />
+        )}
       </main>
 
       {tab !== "settings" && (
@@ -170,14 +181,15 @@ export default function App() {
 
       {sheet?.type === "pick" && (
         <AddChooser
+          presets={presets}
           onClose={() => setSheet(null)}
-          onPick={(kind) =>
+          onPick={(kind, preset) =>
             setSheet(
               kind === "receipt"
                 ? { type: "receiptEdit", id: null }
                 : kind === "income"
                   ? { type: "income", income: null }
-                  : { type: "expense", expense: null },
+                  : { type: "expense", expense: null, prefill: preset },
             )
           }
         />
@@ -196,6 +208,7 @@ export default function App() {
         <ExpenseSheet
           cats={cats}
           expense={sheet.expense}
+          prefill={sheet.prefill}
           onRegisterBackHandler={registerBackHandler}
           onClose={() => setSheet(null)}
           onSaved={saved}
@@ -215,6 +228,7 @@ export default function App() {
         <ReceiptEditor
           key={sheet.id ?? "new"}
           cats={cats}
+          presets={presets}
           id={sheet.id}
           onRegisterBackHandler={registerBackHandler}
           onClose={() =>

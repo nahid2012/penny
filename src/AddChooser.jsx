@@ -2,7 +2,7 @@ import { useState } from "react";
 import { tap } from "./haptics";
 
 // The "+" button opens this: pick a quick expense or an itemised receipt.
-export default function AddChooser({ onPick, onClose }) {
+export default function AddChooser({ presets = [], onPick, onClose }) {
   const [closing, setClosing] = useState(false);
   const dismiss = (after) => {
     setClosing(true);
@@ -53,6 +53,20 @@ export default function AddChooser({ onPick, onClose }) {
             <small>Salary, freelance work, gifts or other income</small>
           </span>
         </button>
+        {presets.length > 0 && (
+          <div className="preset-chips" aria-label="Expense presets">
+            {presets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="preset-chip"
+                onClick={() => pick("expense", preset)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           className="btn ghost"
           type="button"

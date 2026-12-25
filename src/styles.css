@@ -571,6 +571,43 @@ nav button.active .pill {
   animation: slide-up 0.2s ease-in reverse both;
 }
 
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.preset-chip {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 99px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+
+.preset-list {
+  margin-top: 12px;
+}
+
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+}
+
+.preset-edit {
+  flex: 1;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+}
+
 /* Toast notification */
 .toast {
   position: fixed;

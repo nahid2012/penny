@@ -94,6 +94,38 @@ describe("receipts", () => {
     expect(dump.meta).toBeUndefined();
   });
 
+  it("adds, updates, reorders and restores presets", async () => {
+    await db.addPreset({
+      label: "Office rickshaw",
+      categoryId: cats.Transport,
+      unitPriceMinor: 6000,
+      quantityMilli: 2000,
+    });
+    await db.addPreset({
+      label: "Variable recharge",
+      categoryId: cats.Other,
+      unitPriceMinor: null,
+      quantityMilli: 1000,
+    });
+    let presets = await db.listPresets();
+    expect(presets.map((p) => p.label)).toEqual([
+      "Office rickshaw",
+      "Variable recharge",
+    ]);
+    await db.reorderPresets(presets.map((p) => p.id).reverse());
+    presets = await db.listPresets();
+    expect(presets[0].label).toBe("Variable recharge");
+    await db.updatePreset(presets[0].id, {
+      label: "Mobile recharge",
+      categoryId: cats.Bills,
+      unitPriceMinor: null,
+      quantityMilli: 1000,
+    });
+    const dump = await db.exportAll();
+    expect(dump.version).toBe(4);
+    expect(dump.presets.length).toBe(2);
+  });
+
   it("stores a receipt as ONE expense equal to the sum of its items", async () => {
     await db.addReceipt(receipt());
     const rows = await db.listExpenses();
@@ -222,7 +254,7 @@ describe("receipts", () => {
     });
     const before = await db.monthSummary(ym);
     const dump = JSON.parse(JSON.stringify(await db.exportAll()));
-    expect(dump.version).toBe(3);
+    expect(dump.version).toBe(4);
     expect(dump.income.length).toBeGreaterThanOrEqual(1);
     await db.importAll(dump);
     expect(await db.monthSummary(ym)).toEqual(before);

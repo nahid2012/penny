@@ -78,6 +78,17 @@ const MIGRATIONS = [
      value TEXT
    );
    PRAGMA user_version = 4;`,
+
+  `CREATE TABLE presets (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     label TEXT NOT NULL CHECK (length(trim(label)) > 0),
+     category_id INTEGER NOT NULL REFERENCES categories(id),
+     unit_price_minor INTEGER CHECK (unit_price_minor > 0),
+     quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (quantity_milli > 0),
+     position INTEGER NOT NULL
+   );
+   CREATE INDEX idx_presets_position ON presets(position);
+   PRAGMA user_version = 5;`,
 ];
 
 let initPromise;
@@ -219,6 +230,93 @@ function itemInserts(lines, expenseId) {
 
 export async function listCategories() {
   return (await db.query("SELECT id, name FROM categories ORDER BY id")).values;
+}
+
+export async function listPresets() {
+  return (
+    await db.query(
+      `SELECT p.id, p.label, p.category_id AS categoryId,
+              c.name AS category, p.unit_price_minor AS unitPriceMinor,
+              p.quantity_milli AS quantityMilli, p.position
+       FROM presets p JOIN categories c ON c.id = p.category_id
+       ORDER BY p.position, p.id`,
+    )
+  ).values;
+}
+
+export async function addPreset(p) {
+  if (!p.label?.trim()) throw new Error("Preset name is required.");
+  if (!Number.isInteger(p.categoryId)) throw new Error("Choose a category.");
+  if (
+    p.unitPriceMinor != null &&
+    (!Number.isSafeInteger(p.unitPriceMinor) ||
+      p.unitPriceMinor <= 0 ||
+      p.unitPriceMinor > MAX_AMOUNT_MINOR)
+  )
+    throw new Error("Price must be greater than zero.");
+  if (!Number.isInteger(p.quantityMilli) || p.quantityMilli <= 0)
+    throw new Error("Quantity must be greater than zero.");
+  const pos = (
+    await db.query("SELECT COALESCE(MAX(position) + 1, 0) AS position FROM presets")
+  ).values[0].position;
+  await db.run(
+    `INSERT INTO presets
+      (label, category_id, unit_price_minor, quantity_milli, position)
+     VALUES (?, ?, ?, ?, ?)`,
+    [
+      p.label.trim(),
+      p.categoryId,
+      p.unitPriceMinor ?? null,
+      p.quantityMilli,
+      pos,
+    ],
+  );
+}
+
+export async function updatePreset(id, p) {
+  if (!p.label?.trim()) throw new Error("Preset name is required.");
+  if (!Number.isInteger(p.categoryId)) throw new Error("Choose a category.");
+  if (
+    p.unitPriceMinor != null &&
+    (!Number.isSafeInteger(p.unitPriceMinor) ||
+      p.unitPriceMinor <= 0 ||
+      p.unitPriceMinor > MAX_AMOUNT_MINOR)
+  )
+    throw new Error("Price must be greater than zero.");
+  if (!Number.isInteger(p.quantityMilli) || p.quantityMilli <= 0)
+    throw new Error("Quantity must be greater than zero.");
+  const r = await db.run(
+    `UPDATE presets SET label = ?, category_id = ?,
+       unit_price_minor = ?, quantity_milli = ?
+     WHERE id = ?`,
+    [
+      p.label.trim(),
+      p.categoryId,
+      p.unitPriceMinor ?? null,
+      p.quantityMilli,
+      id,
+    ],
+  );
+  if (!r.changes?.changes) throw new Error("Preset not found.");
+}
+
+export async function deletePreset(id) {
+  await db.executeSet(
+    [
+      { statement: "DELETE FROM presets WHERE id = ?", values: [id] },
+    ],
+    true,
+  );
+}
+
+export async function reorderPresets(ids) {
+  await db.executeSet(
+    ids.map((id, position) => ({
+      statement: "UPDATE presets SET position = ? WHERE id = ?",
+      values: [position, id],
+    })),
+    true,
+  );
 }
 
 export async function addExpense(e) {
@@ -558,6 +656,31 @@ export async function monthSummary(ym) {
   };
 }
 
+function addPresetInSet(set, i, p) {
+  if (!p.label?.trim()) throw new Error("Preset name is required.");
+  if (
+    p.unitPriceMinor != null &&
+    (!Number.isSafeInteger(p.unitPriceMinor) ||
+      p.unitPriceMinor <= 0 ||
+      p.unitPriceMinor > MAX_AMOUNT_MINOR)
+  )
+    throw new Error("Price must be greater than zero.");
+  if (!Number.isInteger(p.quantityMilli) || p.quantityMilli <= 0)
+    throw new Error("Quantity must be greater than zero.");
+  set.push({
+    statement: `INSERT INTO presets
+      (label, category_id, unit_price_minor, quantity_milli, position)
+      VALUES (?, ?, ?, ?, ?)`,
+    values: [
+      p.label.trim(),
+      p.categoryId,
+      p.unitPriceMinor ?? null,
+      p.quantityMilli,
+      Number.isInteger(p.position) ? p.position : i,
+    ],
+  });
+}
+
 export async function exportAll() {
   const rows = (
     await db.query(
@@ -590,9 +713,10 @@ export async function exportAll() {
        FROM income ORDER BY id`,
     )
   ).values;
+  const presets = await listPresets();
   return {
     app: "penny",
-    version: 3,
+    version: 4,
     currency: CURRENCY.code,
     exportedAt: new Date().toISOString(),
     expenses: rows.map(({ id, ...x }) =>
@@ -606,26 +730,36 @@ export async function exportAll() {
       notes: x.notes,
       createdAt: x.createdAt,
     })),
+    presets: presets.map((p) => ({
+      label: p.label,
+      category: p.category,
+      unitPriceMinor: p.unitPriceMinor,
+      quantityMilli: p.quantityMilli,
+      position: p.position,
+    })),
   };
 }
 
 // Replaces all expenses. Everything is validated BEFORE anything is deleted,
 // and the writes run in one transaction, so a bad file changes nothing.
-// Accepts version 1 (plain expenses only) and version 2 (with receipts).
+// Accepts backup versions 1 through 4.
 export async function importAll(data) {
   if (data?.app !== "penny" || !Array.isArray(data.expenses))
     throw new Error("This is not a Penny backup file.");
   const version = data.version ?? 1;
-  if (version > 3)
+  if (version > 4)
     throw new Error("This backup was made by a newer version of Penny.");
-  if (version === 3 && !Array.isArray(data.income))
+  if (version >= 3 && !Array.isArray(data.income))
     throw new Error("This backup is missing income data.");
+  if (version === 4 && !Array.isArray(data.presets))
+    throw new Error("This backup is missing preset data.");
 
   const byName = new Map((await listCategories()).map((c) => [c.name, c.id]));
   const set = [
     { statement: "DELETE FROM expense_items", values: [] },
     { statement: "DELETE FROM expenses", values: [] },
     { statement: "DELETE FROM income", values: [] },
+    { statement: "DELETE FROM presets", values: [] },
   ];
 
   for (const [i, x] of data.expenses.entries()) {
@@ -684,11 +818,12 @@ export async function importAll(data) {
           ],
         });
       }
+
     } catch (e) {
       throw new Error(`Row ${i + 1}: ${e.message}`, { cause: e });
     }
   }
-  if (version === 3) {
+  if (version >= 3) {
     for (const [i, x] of data.income.entries()) {
       try {
         validateIncome({
@@ -713,6 +848,23 @@ export async function importAll(data) {
         });
       } catch (e) {
         throw new Error(`Income row ${i + 1}: ${e.message}`, { cause: e });
+      }
+    }
+  }
+  if (version === 4) {
+    for (const [i, x] of data.presets.entries()) {
+      try {
+        const categoryId = byName.get(x.category);
+        if (!categoryId) throw new Error("category is invalid.");
+        addPresetInSet(set, i, {
+          label: x.label,
+          categoryId,
+          unitPriceMinor: x.unitPriceMinor,
+          quantityMilli: x.quantityMilli,
+          position: x.position,
+        });
+      } catch (e) {
+        throw new Error(`Preset row ${i + 1}: ${e.message}`, { cause: e });
       }
     }
   }
