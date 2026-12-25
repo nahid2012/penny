@@ -109,17 +109,17 @@ Example: "Office rickshaw, both ways" is Transport, price one way, quantity 2. T
 
 **Done when**
 
-- [ ] Three missed months create exactly three rows, and reopening creates none.
-- [ ] The Dashboard card works with notifications denied.
+- [x] Three missed months create exactly three rows, and reopening creates none.
+- [x] The Dashboard card works with notifications denied.
 
 ## Phase 5: polish
 
-- [ ] History grouped by day with day totals.
-- [ ] Undo after delete, replacing delete confirm dialogs.
-- [ ] Description suggestions from past entries.
-- [ ] Tap a category bar to open History filtered to that category and month.
-- [ ] "vs last month" on the Dashboard.
-- [ ] Keep History filters when switching tabs.
+- [x] History grouped by day with day totals.
+- [x] Undo after delete, replacing delete confirm dialogs.
+- [x] Description suggestions from past entries.
+- [x] Tap a category bar to open History filtered to that category and month.
+- [x] "vs last month" on the Dashboard.
+- [x] Keep History filters when switching tabs.
 
 ## Out of scope
 

@@ -1,6 +1,6 @@
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { CURRENCY, CATEGORIES } from "./config";
-import { monthRange, isRealDate, lineTotal, MAX_AMOUNT_MINOR } from "./money";
+import { monthRange, isRealDate, lineTotal, MAX_AMOUNT_MINOR, addDays, todayLocal } from "./money";
 import { primaryCategoryId } from "./receipt";
 
 const sqlite = new SQLiteConnection(CapacitorSQLite);
@@ -89,6 +89,31 @@ const MIGRATIONS = [
    );
    CREATE INDEX idx_presets_position ON presets(position);
    PRAGMA user_version = 5;`,
+
+  `CREATE TABLE recurring (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT NOT NULL CHECK (kind IN ('expense', 'income')),
+     title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+     amount_minor INTEGER CHECK (amount_minor > 0),
+     category_id INTEGER REFERENCES categories(id),
+     source TEXT,
+     mode TEXT NOT NULL CHECK (mode IN ('auto', 'ask')),
+     frequency TEXT NOT NULL CHECK (frequency IN ('weekly', 'monthly', 'yearly')),
+     anchor_date TEXT NOT NULL,
+     next_due TEXT NOT NULL,
+     remind_days_before INTEGER NOT NULL DEFAULT 0,
+     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+     CHECK (
+       (kind = 'expense' AND category_id IS NOT NULL AND source IS NULL)
+       OR (kind = 'income' AND source IS NOT NULL AND category_id IS NULL)
+     ),
+     CHECK (
+       (mode = 'ask' AND amount_minor IS NULL)
+       OR (mode = 'auto' AND amount_minor IS NOT NULL)
+     )
+   );
+   CREATE INDEX idx_recurring_due ON recurring(next_due);
+   PRAGMA user_version = 6;`,
 ];
 
 let initPromise;
@@ -230,6 +255,19 @@ function itemInserts(lines, expenseId) {
 
 export async function listCategories() {
   return (await db.query("SELECT id, name FROM categories ORDER BY id")).values;
+}
+
+export async function listDescriptions() {
+  const rows = (
+    await db.query(
+      `SELECT description FROM expenses
+       UNION
+       SELECT description FROM income
+       ORDER BY description COLLATE NOCASE
+       LIMIT 100`,
+    )
+  ).values;
+  return rows.map((r) => r.description);
 }
 
 export async function listPresets() {
@@ -639,7 +677,7 @@ export async function monthSummary(ym) {
   // Lines, not expense rows: receipts contribute their items per category.
   const byCategory = (
     await db.query(
-      `SELECT c.name AS category, SUM(l.amount_minor) AS total
+      `SELECT c.id AS categoryId, c.name AS category, SUM(l.amount_minor) AS total
      FROM expense_lines l JOIN categories c ON c.id = l.category_id
      WHERE l.expense_date >= ? AND l.expense_date < ?
      GROUP BY c.id ORDER BY total DESC`,
@@ -681,6 +719,239 @@ function addPresetInSet(set, i, p) {
   });
 }
 
+function clampMonthlyDate(year, month, day) {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${year}-${pad(month)}-${pad(Math.min(day, last))}`;
+}
+
+function addRecurringDate(current, frequency, anchorDate) {
+  if (frequency === "weekly") {
+    const d = new Date(current + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + 7);
+    return d.toISOString().slice(0, 10);
+  }
+  if (frequency === "yearly") {
+    const d = new Date(current + "T00:00:00Z");
+    d.setUTCFullYear(d.getUTCFullYear() + 1);
+    return d.toISOString().slice(0, 10);
+  }
+  const [y, m] = current.split("-").map(Number);
+  const anchorDay = Number(anchorDate.slice(-2));
+  const next = new Date(Date.UTC(y, m, 1));
+  return clampMonthlyDate(
+    next.getUTCFullYear(),
+    next.getUTCMonth() + 1,
+    anchorDay,
+  );
+}
+
+function validateRecurring(r) {
+  if (!r.title?.trim()) throw new Error("Title is required.");
+  if (!["expense", "income"].includes(r.kind))
+    throw new Error("Choose a recurring type.");
+  if (!["auto", "ask"].includes(r.mode))
+    throw new Error("Choose an auto or ask mode.");
+  if (!["weekly", "monthly", "yearly"].includes(r.frequency))
+    throw new Error("Choose a frequency.");
+  if (!isRealDate(r.anchorDate) || !isRealDate(r.nextDue))
+    throw new Error("Date is invalid.");
+  if (r.mode === "auto" && (
+    !Number.isSafeInteger(r.amountMinor) ||
+    r.amountMinor <= 0 ||
+    r.amountMinor > MAX_AMOUNT_MINOR
+  ))
+    throw new Error("Amount must be greater than zero.");
+  if (r.kind === "expense" && !Number.isInteger(r.categoryId))
+    throw new Error("Choose a category.");
+  if (r.kind === "income" && !r.source?.trim())
+    throw new Error("Choose a source.");
+  if (!Number.isInteger(r.remindDaysBefore) || r.remindDaysBefore < 0)
+    throw new Error("Reminder days are invalid.");
+}
+
+export async function listRecurring() {
+  return (
+    await db.query(
+      `SELECT r.id, r.kind, r.title,
+              r.amount_minor AS amountMinor,
+              r.category_id AS categoryId,
+              c.name AS category,
+              r.source, r.mode, r.frequency,
+              r.anchor_date AS anchorDate,
+              r.next_due AS nextDue,
+              r.remind_days_before AS remindDaysBefore,
+              r.active
+       FROM recurring r LEFT JOIN categories c ON c.id = r.category_id
+       ORDER BY r.active DESC, r.next_due, r.id`,
+    )
+  ).values;
+}
+
+export async function addRecurring(r) {
+  validateRecurring(r);
+  await db.run(
+    `INSERT INTO recurring
+      (kind, title, amount_minor, category_id, source, mode, frequency,
+       anchor_date, next_due, remind_days_before, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      r.kind,
+      r.title.trim(),
+      r.mode === "auto" ? r.amountMinor : null,
+      r.kind === "expense" ? r.categoryId : null,
+      r.kind === "income" ? r.source.trim() : null,
+      r.mode,
+      r.frequency,
+      r.anchorDate,
+      r.nextDue,
+      r.remindDaysBefore,
+      r.active === false ? 0 : 1,
+    ],
+  );
+}
+
+export async function updateRecurring(id, r) {
+  validateRecurring(r);
+  const result = await db.run(
+    `UPDATE recurring SET kind = ?, title = ?, amount_minor = ?,
+       category_id = ?, source = ?, mode = ?, frequency = ?,
+       anchor_date = ?, next_due = ?, remind_days_before = ?, active = ?
+     WHERE id = ?`,
+    [
+      r.kind,
+      r.title.trim(),
+      r.mode === "auto" ? r.amountMinor : null,
+      r.kind === "expense" ? r.categoryId : null,
+      r.kind === "income" ? r.source.trim() : null,
+      r.mode,
+      r.frequency,
+      r.anchorDate,
+      r.nextDue,
+      r.remindDaysBefore,
+      r.active === false ? 0 : 1,
+      id,
+    ],
+  );
+  if (!result.changes?.changes) throw new Error("Recurring item not found.");
+}
+
+export async function deleteRecurring(id) {
+  await db.run("DELETE FROM recurring WHERE id = ?", [id]);
+}
+
+let catchUpPromise = null;
+export async function catchUpRecurring(today = todayLocal()) {
+  if (catchUpPromise) return catchUpPromise;
+  catchUpPromise = (async () => {
+    const rows = (
+      await db.query(
+        `SELECT * FROM recurring
+         WHERE active = 1 AND mode = 'auto' AND next_due <= ?`,
+        [today],
+      )
+    ).values;
+    let posted = 0;
+    for (const r of rows) {
+      let due = r.next_due;
+      while (due <= today) {
+        const set = [];
+        if (r.kind === "expense") {
+          set.push({
+            statement: `INSERT INTO expenses
+              (description, amount_minor, category_id, expense_date, kind)
+              VALUES (?, ?, ?, ?, 'simple')`,
+            values: [r.title, r.amount_minor, r.category_id, due],
+          });
+        } else {
+          set.push({
+            statement: `INSERT INTO income
+              (description, amount_minor, source, income_date)
+              VALUES (?, ?, ?, ?)`,
+            values: [r.title, r.amount_minor, r.source, due],
+          });
+        }
+        const next = addRecurringDate(due, r.frequency, r.anchor_date);
+        set.push({
+          statement: "UPDATE recurring SET next_due = ? WHERE id = ?",
+          values: [next, r.id],
+        });
+        await db.executeSet(set, true);
+        posted++;
+        due = next;
+      }
+    }
+    return posted;
+  })().finally(() => {
+    catchUpPromise = null;
+  });
+  return catchUpPromise;
+}
+
+export async function listRecurringDue() {
+  const today = todayLocal();
+  const upcoming = addDays(today, 31);
+  return (
+    await db.query(
+      `SELECT r.id, r.kind, r.title,
+              r.amount_minor AS amountMinor, r.category_id AS categoryId,
+              c.name AS category, r.source, r.mode, r.frequency,
+              r.anchor_date AS anchorDate, r.next_due AS nextDue,
+              r.remind_days_before AS remindDaysBefore
+       FROM recurring r LEFT JOIN categories c ON c.id = r.category_id
+       WHERE r.active = 1 AND r.next_due <= ?
+       ORDER BY r.next_due, r.id`,
+      [upcoming],
+    )
+  ).values;
+}
+
+export async function skipRecurring(id) {
+  const r = (
+    await db.query(
+      "SELECT frequency, anchor_date AS anchorDate, next_due AS nextDue FROM recurring WHERE id = ?",
+      [id],
+    )
+  ).values?.[0];
+  if (!r) throw new Error("Recurring item not found.");
+  const next = addRecurringDate(r.nextDue, r.frequency, r.anchorDate);
+  await db.run("UPDATE recurring SET next_due = ? WHERE id = ?", [next, id]);
+}
+
+export async function postRecurringAsk(id, amountMinor) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || amountMinor > MAX_AMOUNT_MINOR)
+    throw new Error("Amount must be greater than zero.");
+  const r = (
+    await db.query(
+      `SELECT * FROM recurring WHERE id = ? AND active = 1 AND mode = 'ask'`,
+      [id],
+    )
+  ).values?.[0];
+  if (!r) throw new Error("Recurring item not found.");
+  const set = [];
+  if (r.kind === "expense") {
+    set.push({
+      statement: `INSERT INTO expenses
+        (description, amount_minor, category_id, expense_date, kind)
+        VALUES (?, ?, ?, ?, 'simple')`,
+      values: [r.title, amountMinor, r.category_id, r.next_due],
+    });
+  } else {
+    set.push({
+      statement: `INSERT INTO income
+        (description, amount_minor, source, income_date)
+        VALUES (?, ?, ?, ?)`,
+      values: [r.title, amountMinor, r.source, r.next_due],
+    });
+  }
+  const next = addRecurringDate(r.next_due, r.frequency, r.anchor_date);
+  set.push({
+    statement: "UPDATE recurring SET next_due = ? WHERE id = ?",
+    values: [next, r.id],
+  });
+  await db.executeSet(set, true);
+}
+
 export async function exportAll() {
   const rows = (
     await db.query(
@@ -714,9 +985,19 @@ export async function exportAll() {
     )
   ).values;
   const presets = await listPresets();
+  const recurring = (
+    await db.query(
+      `SELECT r.id, r.kind, r.title, r.amount_minor AS amountMinor,
+              c.name AS category, r.source, r.mode, r.frequency,
+              r.anchor_date AS anchorDate, r.next_due AS nextDue,
+              r.remind_days_before AS remindDaysBefore, r.active
+       FROM recurring r LEFT JOIN categories c ON c.id = r.category_id
+       ORDER BY r.id`,
+    )
+  ).values;
   return {
     app: "penny",
-    version: 4,
+    version: 5,
     currency: CURRENCY.code,
     exportedAt: new Date().toISOString(),
     expenses: rows.map(({ id, ...x }) =>
@@ -737,6 +1018,19 @@ export async function exportAll() {
       quantityMilli: p.quantityMilli,
       position: p.position,
     })),
+    recurring: recurring.map((r) => ({
+      kind: r.kind,
+      title: r.title,
+      amountMinor: r.amountMinor,
+      category: r.category,
+      source: r.source,
+      mode: r.mode,
+      frequency: r.frequency,
+      anchorDate: r.anchorDate,
+      nextDue: r.nextDue,
+      remindDaysBefore: r.remindDaysBefore,
+      active: r.active,
+    })),
   };
 }
 
@@ -747,12 +1041,14 @@ export async function importAll(data) {
   if (data?.app !== "penny" || !Array.isArray(data.expenses))
     throw new Error("This is not a Penny backup file.");
   const version = data.version ?? 1;
-  if (version > 4)
+  if (version > 5)
     throw new Error("This backup was made by a newer version of Penny.");
   if (version >= 3 && !Array.isArray(data.income))
     throw new Error("This backup is missing income data.");
   if (version === 4 && !Array.isArray(data.presets))
     throw new Error("This backup is missing preset data.");
+  if (version === 5 && (!Array.isArray(data.presets) || !Array.isArray(data.recurring)))
+    throw new Error("This backup is missing preset or recurring data.");
 
   const byName = new Map((await listCategories()).map((c) => [c.name, c.id]));
   const set = [
@@ -760,6 +1056,7 @@ export async function importAll(data) {
     { statement: "DELETE FROM expenses", values: [] },
     { statement: "DELETE FROM income", values: [] },
     { statement: "DELETE FROM presets", values: [] },
+    { statement: "DELETE FROM recurring", values: [] },
   ];
 
   for (const [i, x] of data.expenses.entries()) {
@@ -851,7 +1148,7 @@ export async function importAll(data) {
       }
     }
   }
-  if (version === 4) {
+  if (version >= 4) {
     for (const [i, x] of data.presets.entries()) {
       try {
         const categoryId = byName.get(x.category);
@@ -865,6 +1162,49 @@ export async function importAll(data) {
         });
       } catch (e) {
         throw new Error(`Preset row ${i + 1}: ${e.message}`, { cause: e });
+      }
+    }
+  }
+  if (version === 5) {
+    for (const [i, x] of data.recurring.entries()) {
+      try {
+        const categoryId =
+          x.kind === "expense" ? byName.get(x.category) : null;
+        if (x.kind === "expense" && !categoryId)
+          throw new Error("category is invalid.");
+        validateRecurring({
+          title: x.title,
+          kind: x.kind,
+          mode: x.mode,
+          frequency: x.frequency,
+          anchorDate: x.anchorDate,
+          nextDue: x.nextDue,
+          amountMinor: x.amountMinor,
+          categoryId,
+          source: x.source,
+          remindDaysBefore: x.remindDaysBefore,
+        });
+        set.push({
+          statement: `INSERT INTO recurring
+            (kind, title, amount_minor, category_id, source, mode, frequency,
+             anchor_date, next_due, remind_days_before, active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          values: [
+            x.kind,
+            x.title.trim(),
+            x.mode === "auto" ? x.amountMinor : null,
+            categoryId,
+            x.kind === "income" ? x.source.trim() : null,
+            x.mode,
+            x.frequency,
+            x.anchorDate,
+            x.nextDue,
+            x.remindDaysBefore,
+            x.active === false || x.active === 0 ? 0 : 1,
+          ],
+        });
+      } catch (e) {
+        throw new Error(`Recurring row ${i + 1}: ${e.message}`, { cause: e });
       }
     }
   }

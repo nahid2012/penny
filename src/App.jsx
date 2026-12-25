@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App as CapacitorApp } from "@capacitor/app";
-import { initDb, listCategories, listPresets } from "./db";
+import { initDb, listCategories, listPresets, catchUpRecurring } from "./db";
 import Dashboard from "./Dashboard";
 import History from "./History";
 import Settings from "./Settings";
@@ -14,6 +14,7 @@ import "./receipt.css";
 
 import { tap } from "./haptics";
 import { runAutoBackup } from "./backup";
+import { rescheduleNotifications } from "./notifications";
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -32,9 +33,16 @@ export default function App() {
   const backHandlerRef = useRef(null);
 
   const [toast, setToast] = useState(null);
-  const showToast = (message) => {
+  const [historyFilters, setHistoryFilters] = useState({
+    from: "",
+    to: "",
+    categoryId: "",
+    search: "",
+    type: "all",
+  });
+  const showToast = (message, action) => {
     const id = Date.now();
-    setToast({ id, message });
+    setToast({ id, message, action });
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2200);
   };
 
@@ -61,7 +69,9 @@ export default function App() {
       setCats(await listCategories());
       setPresets(await listPresets());
       setReady(true);
+      await catchUpRecurring();
       await runAutoBackup();
+      await rescheduleNotifications();
     })().catch((e) => setError(e.message));
   }, []);
 
@@ -69,7 +79,11 @@ export default function App() {
     let active = true;
     let listener;
     CapacitorApp.addListener("appStateChange", ({ isActive }) => {
-      if (isActive && active) runAutoBackup();
+      if (isActive && active) {
+        catchUpRecurring();
+        runAutoBackup();
+        rescheduleNotifications();
+      }
     }).then((handle) => {
       if (active) listener = handle;
       else handle.remove();
@@ -116,11 +130,12 @@ export default function App() {
   const changed = () => {
     setVersion((v) => v + 1);
     listPresets().then(setPresets).catch(() => {});
+    rescheduleNotifications();
   };
-  const saved = (msg) => {
+  const saved = (msg, undo) => {
     setSheet(null);
     changed();
-    showToast(msg);
+    showToast(msg, undo);
   };
 
   return (
@@ -129,9 +144,29 @@ export default function App() {
         <h1>Penny</h1>
       </header>
       <main key={tab} className="view">
-        {tab === "home" && <Dashboard version={version} onEdit={openRow} />}
+        {tab === "home" && (
+          <Dashboard
+            version={version}
+            onEdit={openRow}
+            onCategory={(categoryId, selectedMonth) => {
+              setHistoryFilters((f) => ({
+                ...f,
+                from: `${selectedMonth}-01`,
+                to: `${selectedMonth}-31`,
+                categoryId: String(categoryId),
+              }));
+              setTab("history");
+            }}
+          />
+        )}
         {tab === "history" && (
-          <History cats={cats} version={version} onEdit={openRow} />
+          <History
+            cats={cats}
+            version={version}
+            onEdit={openRow}
+            initialFilters={historyFilters}
+            onFiltersChange={setHistoryFilters}
+          />
         )}
         {tab === "settings" && (
           <Settings
@@ -176,6 +211,18 @@ export default function App() {
       {toast && (
         <div className="toast" key={toast.id} role="status">
           {toast.message}
+          {toast.action && (
+            <button
+              type="button"
+              onClick={async () => {
+                await toast.action();
+                setToast(null);
+                changed();
+              }}
+            >
+              Undo
+            </button>
+          )}
         </div>
       )}
 

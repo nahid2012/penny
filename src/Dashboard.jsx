@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from "react";
-import { monthSummary, listTransactions } from "./db";
+import { monthSummary, listTransactions, listRecurringDue, postRecurringAsk, skipRecurring } from "./db";
 import {
   formatAmount,
   monthRange,
   shiftMonth,
   monthLabel,
   todayLocal,
+  parseAmount,
 } from "./money";
 import { TransactionRow, Empty, CategoryIcon } from "./components";
 import { useCountUp } from "./useCountUp";
 import { CATEGORY_STYLE } from "./config";
 import { tap } from "./haptics";
 
-export default function Dashboard({ version, onEdit }) {
+export default function Dashboard({ version, onEdit, onCategory }) {
   const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
   const [s, setS] = useState(null);
   const [recent, setRecent] = useState([]);
   const [summaryError, setSummaryError] = useState("");
   const [recentError, setRecentError] = useState("");
+  const [due, setDue] = useState([]);
+  const [dueAmounts, setDueAmounts] = useState({});
+  const [previousSummary, setPreviousSummary] = useState(null);
   const previousMonth = useRef(month);
 
   const animatedTotal = useCountUp(s?.net ?? 0);
@@ -47,6 +51,13 @@ export default function Dashboard({ version, onEdit }) {
         console.error("Failed to load monthly summary:", error);
         if (!cancelled) setSummaryError("Could not load this month's summary.");
       });
+    monthSummary(shiftMonth(month, -1))
+      .then((summary) => {
+        if (!cancelled) setPreviousSummary(summary);
+      })
+      .catch(() => {
+        if (!cancelled) setPreviousSummary(null);
+      });
 
     listTransactions({ from, to, limit: 5 })
       .then((expenses) => {
@@ -59,6 +70,13 @@ export default function Dashboard({ version, onEdit }) {
         console.error("Failed to load recent expenses:", error);
         if (!cancelled) setRecentError("Could not load recent expenses.");
       });
+    listRecurringDue()
+      .then((rows) => {
+        if (!cancelled) setDue(rows);
+      })
+      .catch((error) => {
+        console.error("Failed to load recurring items:", error);
+      });
 
     return () => {
       cancelled = true;
@@ -68,6 +86,18 @@ export default function Dashboard({ version, onEdit }) {
   const changeMonth = (delta) => {
     tap();
     setMonth((current) => shiftMonth(current, delta));
+  };
+
+  const postDue = async (item) => {
+    const amountMinor = parseAmount(dueAmounts[item.id] ?? "");
+    if (amountMinor === null) return;
+    await postRecurringAsk(item.id, amountMinor);
+    setDue((rows) => rows.filter((r) => r.id !== item.id));
+  };
+
+  const skipDue = async (item) => {
+    await skipRecurring(item.id);
+    setDue((rows) => rows.filter((r) => r.id !== item.id));
   };
 
   return (
@@ -114,8 +144,59 @@ export default function Dashboard({ version, onEdit }) {
 
             <span className="hero-sub">
               Income {formatAmount(s.income)} · Spent {formatAmount(s.total)}
+              {previousSummary &&
+                ` · Net ${formatAmount(s.net - previousSummary.net)} vs last month`}
             </span>
           </section>
+
+          {due.length > 0 && (
+            <section className="card">
+              <h3>Due and upcoming</h3>
+              {due.map((item) => (
+                <div className="due-row" key={item.id}>
+                  <div className="due-head">
+                    <strong>{item.title}</strong>
+                    <span className="muted">{item.nextDue}</span>
+                  </div>
+                  {item.mode === "ask" ? (
+                    <div className="due-actions">
+                      <input
+                        inputMode="decimal"
+                        placeholder="Amount"
+                        value={dueAmounts[item.id] ?? ""}
+                        onChange={(e) =>
+                          setDueAmounts({
+                            ...dueAmounts,
+                            [item.id]: e.target.value,
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn primary small"
+                        onClick={() => postDue(item)}
+                      >
+                        Add
+                      </button>
+                      <button
+                        type="button"
+                        className="btn ghost small"
+                        onClick={() => skipDue(item)}
+                      >
+                        Skip
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="muted">
+                      {item.amountMinor != null
+                        ? formatAmount(item.amountMinor)
+                        : "Upcoming"}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
 
           {s.count === 0 && s.incomeCount === 0 ? (
             <Empty
@@ -142,6 +223,14 @@ export default function Dashboard({ version, onEdit }) {
                       className="bar-row"
                       key={c.category}
                       style={{ "--h": style.hue }}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onCategory?.(c.categoryId, month)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          onCategory?.(c.categoryId, month);
+                        }
+                      }}
                     >
                       <div className="bar-head">
                         <span className="bar-name">

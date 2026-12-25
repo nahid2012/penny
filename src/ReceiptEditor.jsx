@@ -183,16 +183,13 @@ export default function ReceiptEditor({
   }
 
   async function remove() {
-    if (
-      !window.confirm(
-        `Delete "${draft.title}" and its ${draft.items.length} item${draft.items.length === 1 ? "" : "s"}?`,
-      )
-    )
-      return;
+    const deleted = ev.value;
     try {
       await deleteExpense(id);
       success();
-      dismiss(() => onSaved("Receipt deleted"));
+      dismiss(() =>
+        onSaved("Receipt deleted", () => deleted && addReceipt(deleted)),
+      );
     } catch (err) {
       warn();
       setError(err.message);

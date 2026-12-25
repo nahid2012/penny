@@ -3,17 +3,29 @@ import { listTransactions } from "./db";
 import { formatAmount, addDays, formatDate } from "./money";
 import { TransactionRow, Empty } from "./components";
 
-export default function History({ cats, version, onEdit }) {
-  const [f, setF] = useState({
-    from: "",
-    to: "",
-    categoryId: "",
-    search: "",
-    type: "all",
-  });
+export default function History({
+  cats,
+  version,
+  onEdit,
+  initialFilters,
+  onFiltersChange,
+}) {
+  const [f, setF] = useState(
+    initialFilters ?? {
+      from: "",
+      to: "",
+      categoryId: "",
+      search: "",
+      type: "all",
+    },
+  );
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const updateFilters = (next) => {
+    setF(next);
+    onFiltersChange?.(next);
+  };
+  const set = (k) => (e) => updateFilters({ ...f, [k]: e.target.value });
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +74,12 @@ export default function History({ cats, version, onEdit }) {
         : f.to
           ? `Through ${formatDate(f.to)}`
           : "All dates";
+  const groups = visibleRows.reduce((map, row) => {
+    const key = row.date;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(row);
+    return map;
+  }, new Map());
 
   return (
     <>
@@ -99,7 +117,7 @@ export default function History({ cats, version, onEdit }) {
           <button
             className="btn ghost small"
             onClick={() =>
-              setF({
+              updateFilters({
                 from: "",
                 to: "",
                 categoryId: "",
@@ -134,16 +152,34 @@ export default function History({ cats, version, onEdit }) {
           }
         />
       ) : (
-        <ul className="list card">
-          {visibleRows.map((x, i) => (
-            <TransactionRow
-              key={`${x.type}-${x.id}`}
-              x={x}
-              i={i}
-              onClick={onEdit}
-            />
-          ))}
-        </ul>
+        <div className="day-list">
+          {[...groups.entries()].map(([date, rows]) => {
+            const dayTotal = rows.reduce(
+              (sum, x) =>
+                sum +
+                (x.type === "income" ? x.amountMinor : x.shareMinor),
+              0,
+            );
+            return (
+              <section className="card" key={date}>
+                <div className="day-head">
+                  <strong>{formatDate(date)}</strong>
+                  <span>{formatAmount(dayTotal)}</span>
+                </div>
+                <ul className="list">
+                  {rows.map((x, i) => (
+                    <TransactionRow
+                      key={`${x.type}-${x.id}`}
+                      x={x}
+                      i={i}
+                      onClick={onEdit}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       )}
     </>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { addIncome, updateIncome, deleteIncome } from "./db";
-import { parseAmount, formatAmount, todayLocal } from "./money";
+import { addIncome, updateIncome, deleteIncome, listDescriptions } from "./db";
+import { parseAmount, todayLocal } from "./money";
 import { CURRENCY, INCOME_SOURCES } from "./config";
 import { success, warn } from "./haptics";
 
@@ -35,7 +35,14 @@ export default function IncomeSheet({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  useEffect(() => {
+    listDescriptions()
+      .then(setSuggestions)
+      .catch(() => setSuggestions([]));
+  }, []);
 
   const dismiss = useCallback((after) => {
     setClosing(true);
@@ -94,16 +101,21 @@ export default function IncomeSheet({
   }
 
   async function remove() {
-    if (
-      !window.confirm(
-        `Delete "${income.description}" (${formatAmount(income.amountMinor)})?`,
-      )
-    )
-      return;
+    const deleted = { ...income };
     try {
       await deleteIncome(income.id);
       success();
-      dismiss(() => onSaved("Income deleted"));
+      dismiss(() =>
+        onSaved("Income deleted", () =>
+          addIncome({
+            description: deleted.description,
+            amountMinor: deleted.amountMinor,
+            source: deleted.source,
+            date: deleted.date,
+            notes: deleted.notes,
+          }),
+        ),
+      );
     } catch (err) {
       warn();
       setError(err.message);
@@ -141,7 +153,13 @@ export default function IncomeSheet({
             value={f.description}
             onChange={set("description")}
             placeholder="Salary, project payment, gift…"
+            list="income-description-suggestions"
           />
+          <datalist id="income-description-suggestions">
+            {suggestions.map((description) => (
+              <option key={description} value={description} />
+            ))}
+          </datalist>
         </label>
         <div className="two">
           <label>

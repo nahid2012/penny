@@ -122,8 +122,30 @@ describe("receipts", () => {
       quantityMilli: 1000,
     });
     const dump = await db.exportAll();
-    expect(dump.version).toBe(4);
+    expect(dump.version).toBe(5);
     expect(dump.presets.length).toBe(2);
+  });
+
+  it("catches up missed monthly recurring items once", async () => {
+    await db.addRecurring({
+      kind: "expense",
+      title: "Rent",
+      amountMinor: 100000,
+      categoryId: cats.Bills,
+      source: null,
+      mode: "auto",
+      frequency: "monthly",
+      anchorDate: "2026-01-31",
+      nextDue: "2026-01-31",
+      remindDaysBefore: 3,
+      active: true,
+    });
+    expect(await db.catchUpRecurring("2026-03-31")).toBe(3);
+    expect(await db.catchUpRecurring("2026-03-31")).toBe(0);
+    const rentRows = (await db.listExpenses()).filter(
+      (x) => x.description === "Rent" && x.amountMinor === 100000,
+    );
+    expect(rentRows).toHaveLength(3);
   });
 
   it("stores a receipt as ONE expense equal to the sum of its items", async () => {
@@ -254,7 +276,7 @@ describe("receipts", () => {
     });
     const before = await db.monthSummary(ym);
     const dump = JSON.parse(JSON.stringify(await db.exportAll()));
-    expect(dump.version).toBe(4);
+    expect(dump.version).toBe(5);
     expect(dump.income.length).toBeGreaterThanOrEqual(1);
     await db.importAll(dump);
     expect(await db.monthSummary(ym)).toEqual(before);

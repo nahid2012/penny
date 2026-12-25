@@ -6,15 +6,20 @@ import {
   getBackupStatus,
   parseRestoreFile,
 } from "./backup";
-import { CURRENCY } from "./config";
+import { CURRENCY, INCOME_SOURCES } from "./config";
 import {
   addPreset,
   updatePreset,
   deletePreset,
   reorderPresets,
   listPresets,
+  listRecurring,
+  addRecurring,
+  updateRecurring,
+  deleteRecurring,
 } from "./db";
 import { parseAmount, parseQuantity } from "./money";
+import { remindersEnabled, enableReminders, disableReminders } from "./notifications";
 
 export default function Settings({ cats = [], presets = [], onChanged }) {
   const fileRef = useRef();
@@ -30,6 +35,27 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
     price: "",
     quantity: "1",
   });
+  const [recurringRows, setRecurringRows] = useState([]);
+  const [reminders, setReminders] = useState(false);
+  const [editingRecurringId, setEditingRecurringId] = useState(null);
+  const [recurringForm, setRecurringForm] = useState({
+    kind: "expense",
+    title: "",
+    amount: "",
+    categoryId: cats[0]?.id ?? "",
+    source: "Salary",
+    mode: "auto",
+    frequency: "monthly",
+    anchorDate: new Date().toISOString().slice(0, 10),
+    nextDue: new Date().toISOString().slice(0, 10),
+    remindDaysBefore: 0,
+    active: true,
+  });
+
+  useEffect(() => {
+    listRecurring().then(setRecurringRows).catch(() => setRecurringRows([]));
+    remindersEnabled().then(setReminders).catch(() => setReminders(false));
+  }, [msg, err]);
 
   useEffect(() => {
     getBackupStatus()
@@ -162,6 +188,99 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
       onChanged();
     });
 
+  const resetRecurring = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    setEditingRecurringId(null);
+    setRecurringForm({
+      kind: "expense",
+      title: "",
+      amount: "",
+      categoryId: cats[0]?.id ?? "",
+      source: "Salary",
+      mode: "auto",
+      frequency: "monthly",
+      anchorDate: today,
+      nextDue: today,
+      remindDaysBefore: 0,
+      active: true,
+    });
+  };
+
+  const saveRecurring = () =>
+    run(async () => {
+      const amountMinor =
+        recurringForm.mode === "auto" ? parseAmount(recurringForm.amount) : null;
+      if (recurringForm.mode === "auto" && amountMinor === null)
+        throw new Error("Enter a valid recurring amount.");
+      const payload = {
+        kind: recurringForm.kind,
+        title: recurringForm.title,
+        amountMinor,
+        categoryId:
+          recurringForm.kind === "expense"
+            ? Number(recurringForm.categoryId)
+            : null,
+        source:
+          recurringForm.kind === "income" ? recurringForm.source : null,
+        mode: recurringForm.mode,
+        frequency: recurringForm.frequency,
+        anchorDate: recurringForm.anchorDate,
+        nextDue: recurringForm.nextDue,
+        remindDaysBefore: Number(recurringForm.remindDaysBefore),
+        active: recurringForm.active,
+      };
+      if (editingRecurringId)
+        await updateRecurring(editingRecurringId, payload);
+      else await addRecurring(payload);
+      setRecurringRows(await listRecurring());
+      resetRecurring();
+      setMsg(editingRecurringId ? "Recurring item updated." : "Recurring item added.");
+      onChanged();
+    });
+
+  const editRecurring = (r) => {
+    setEditingRecurringId(r.id);
+    setRecurringForm({
+      kind: r.kind,
+      title: r.title,
+      amount:
+        r.amountMinor != null
+          ? (r.amountMinor / CURRENCY.minorPerMajor).toFixed(2)
+          : "",
+      categoryId: r.categoryId ?? cats[0]?.id ?? "",
+      source: r.source ?? "Salary",
+      mode: r.mode,
+      frequency: r.frequency,
+      anchorDate: r.anchorDate,
+      nextDue: r.nextDue,
+      remindDaysBefore: r.remindDaysBefore,
+      active: r.active === 1,
+    });
+  };
+
+  const removeRecurring = (r) =>
+    run(async () => {
+      if (!window.confirm(`Delete recurring "${r.title}"?`)) return;
+      await deleteRecurring(r.id);
+      setRecurringRows(await listRecurring());
+      if (editingRecurringId === r.id) resetRecurring();
+      setMsg("Recurring item deleted.");
+      onChanged();
+    });
+
+  const toggleReminders = () =>
+    run(async () => {
+      if (reminders) {
+        await disableReminders();
+        setReminders(false);
+        setMsg("Reminders disabled.");
+      } else {
+        const granted = await enableReminders();
+        setReminders(granted);
+        setMsg(granted ? "Reminders enabled." : "Notification permission denied.");
+      }
+    });
+
   return (
     <>
       <section className="card">
@@ -219,6 +338,176 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
           <p className="error" role="alert">
             {err}
           </p>
+        )}
+      </section>
+      <section className="card">
+        <h3>Recurring</h3>
+        <button
+          type="button"
+          className={reminders ? "btn ghost" : "btn primary"}
+          onClick={toggleReminders}
+        >
+          {reminders ? "Disable reminders" : "Enable reminders"}
+        </button>
+        <label>
+          Title
+          <input
+            value={recurringForm.title}
+            onChange={(e) =>
+              setRecurringForm({ ...recurringForm, title: e.target.value })
+            }
+            placeholder="Rent, internet, electricity…"
+          />
+        </label>
+        <div className="two">
+          <label>
+            Type
+            <select
+              value={recurringForm.kind}
+              onChange={(e) =>
+                setRecurringForm({ ...recurringForm, kind: e.target.value })
+              }
+            >
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </label>
+          <label>
+            Mode
+            <select
+              value={recurringForm.mode}
+              onChange={(e) =>
+                setRecurringForm({ ...recurringForm, mode: e.target.value })
+              }
+            >
+              <option value="auto">Auto</option>
+              <option value="ask">Ask</option>
+            </select>
+          </label>
+        </div>
+        {recurringForm.mode === "auto" && (
+          <label>
+            Amount
+            <input
+              inputMode="decimal"
+              value={recurringForm.amount}
+              onChange={(e) =>
+                setRecurringForm({ ...recurringForm, amount: e.target.value })
+              }
+              placeholder="0.00"
+            />
+          </label>
+        )}
+        {recurringForm.kind === "expense" ? (
+          <label>
+            Category
+            <select
+              value={recurringForm.categoryId}
+              onChange={(e) =>
+                setRecurringForm({
+                  ...recurringForm,
+                  categoryId: e.target.value,
+                })
+              }
+            >
+              {cats.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label>
+            Source
+            <select
+              value={recurringForm.source}
+              onChange={(e) =>
+                setRecurringForm({ ...recurringForm, source: e.target.value })
+              }
+            >
+              {INCOME_SOURCES.map((source) => (
+                <option key={source} value={source}>{source}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="two">
+          <label>
+            Frequency
+            <select
+              value={recurringForm.frequency}
+              onChange={(e) =>
+                setRecurringForm({
+                  ...recurringForm,
+                  frequency: e.target.value,
+                })
+              }
+            >
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </label>
+          <label>
+            Next due
+            <input
+              type="date"
+              value={recurringForm.nextDue}
+              onChange={(e) =>
+                setRecurringForm({
+                  ...recurringForm,
+                  nextDue: e.target.value,
+                  anchorDate: e.target.value,
+                })
+              }
+            />
+          </label>
+        </div>
+        <label>
+          Remind days before
+          <input
+            type="number"
+            min="0"
+            value={recurringForm.remindDaysBefore}
+            onChange={(e) =>
+              setRecurringForm({
+                ...recurringForm,
+                remindDaysBefore: e.target.value,
+              })
+            }
+          />
+        </label>
+        <button className="btn primary" onClick={saveRecurring}>
+          {editingRecurringId ? "Save recurring item" : "Add recurring item"}
+        </button>
+        {editingRecurringId && (
+          <button className="btn ghost" onClick={resetRecurring}>
+            Cancel edit
+          </button>
+        )}
+        {recurringRows.length > 0 && (
+          <ul className="list preset-list">
+            {recurringRows.map((r) => (
+              <li key={r.id}>
+                <div className="preset-row">
+                  <button
+                    type="button"
+                    className="preset-edit"
+                    onClick={() => editRecurring(r)}
+                  >
+                    {r.title} · {r.nextDue}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="Delete recurring item"
+                    onClick={() => removeRecurring(r)}
+                  >
+                    ✕
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
       <section className="card">

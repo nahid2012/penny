@@ -608,6 +608,41 @@ nav button.active .pill {
   font-weight: 600;
 }
 
+.due-row {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+
+.due-row:last-child {
+  border-bottom: 0;
+}
+
+.due-head,
+.due-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.due-actions input {
+  flex: 1;
+  min-width: 90px;
+}
+
+.day-list {
+  display: grid;
+  gap: 12px;
+}
+
+.day-head {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+}
+
 /* Toast notification */
 .toast {
   position: fixed;
@@ -623,6 +658,15 @@ nav button.active .pill {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   animation: toast 2.2s ease both;
   pointer-events: none;
+}
+
+.toast button {
+  pointer-events: auto;
+  border: 0;
+  background: none;
+  color: hsl(145 70% 70%);
+  font-weight: 800;
+  margin-left: 10px;
 }
 
 /* Animations */
