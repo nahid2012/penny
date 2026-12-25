@@ -13,6 +13,7 @@ import "./styles.css";
 import "./receipt.css";
 
 import { tap } from "./haptics";
+import { runAutoBackup } from "./backup";
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -58,7 +59,23 @@ export default function App() {
       await initDb();
       setCats(await listCategories());
       setReady(true);
+      await runAutoBackup();
     })().catch((e) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let listener;
+    CapacitorApp.addListener("appStateChange", ({ isActive }) => {
+      if (isActive && active) runAutoBackup();
+    }).then((handle) => {
+      if (active) listener = handle;
+      else handle.remove();
+    });
+    return () => {
+      active = false;
+      listener?.remove();
+    };
   }, []);
 
   useEffect(() => {

@@ -61,11 +61,11 @@ Decisions already made:
 
 **Data (migration 4).** `meta (key TEXT PRIMARY KEY, value TEXT)` for backup dates and the last backed-up content hash. It is not exported.
 
-- Settings buttons: **Save to device** (`Directory.Documents`, filename with date and time, show the saved location) and **Share**.
-- Auto-backup: on app start or resume, if data changed and the last auto-backup is over 24 hours old, save to Documents. Keep the newest 5 auto files. Failure must not block the app, but must show in Settings.
-- Before any restore, save a safety copy of current data. If that fails, do not restore.
-- Restore preview: show the file's date and number of expenses, receipts and income entries before confirming.
-- Show "Last shared" and remind the user after 14 days. A copy in Documents does not survive a lost phone.
+- [x] Settings buttons: **Save to device** (`Directory.Documents`, filename with date and time, show the saved location) and **Share**.
+- [x] Auto-backup: on app start or resume, if data changed and the last auto-backup is over 24 hours old, save to Documents. Keep the newest 5 auto files. Failure must not block the app, but must show in Settings.
+- [x] Before any restore, save a safety copy of current data. If that fails, do not restore.
+- [x] Restore preview: show the file's date and number of expenses, receipts and income entries before confirming.
+- [x] Show "Last shared" and remind the user after 14 days. A copy in Documents does not survive a lost phone.
 
 Check the Filesystem plugin's current documentation for Android permissions. After a reinstall the app may not be able to list older files itself, so restore must keep using the file picker.
 

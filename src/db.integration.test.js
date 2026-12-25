@@ -87,6 +87,13 @@ describe("receipts", () => {
     expect(s.total).toBe(spendingBefore.total);
   });
 
+  it("stores backup metadata outside exported data", async () => {
+    await db.setMeta("lastSharedAt", "2026-10-21T10:00:00.000Z");
+    expect(await db.getMeta("lastSharedAt")).toBe("2026-10-21T10:00:00.000Z");
+    const dump = await db.exportAll();
+    expect(dump.meta).toBeUndefined();
+  });
+
   it("stores a receipt as ONE expense equal to the sum of its items", async () => {
     await db.addReceipt(receipt());
     const rows = await db.listExpenses();
@@ -237,6 +244,20 @@ describe("receipts", () => {
     expect((await db.monthSummary(ym)).total).toBe(1234);
     expect(await db.listIncome()).toHaveLength(0);
 
+    await db.importAll({
+      app: "penny",
+      version: 2,
+      expenses: [
+        {
+          description: "V2 expense",
+          amountMinor: 4321,
+          category: "Food",
+          date: "2026-10-06",
+        },
+      ],
+    });
+    expect(await db.listIncome()).toHaveLength(0);
+
     await expect(
       db.importAll({
         ...dump,
@@ -245,7 +266,7 @@ describe("receipts", () => {
         ),
       }),
     ).rejects.toThrow(/does not match/);
-    expect((await db.monthSummary(ym)).total).toBe(1234); // bad file changed nothing
+    expect((await db.monthSummary(ym)).total).toBe(4321); // bad file changed nothing
   });
 
   it("deleting a receipt removes its items and its spending", async () => {

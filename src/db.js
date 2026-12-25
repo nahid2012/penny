@@ -72,6 +72,12 @@ const MIGRATIONS = [
    );
    CREATE INDEX idx_income_date ON income(income_date);
    PRAGMA user_version = 3;`,
+
+  `CREATE TABLE meta (
+     key TEXT PRIMARY KEY,
+     value TEXT
+   );
+   PRAGMA user_version = 4;`,
 ];
 
 let initPromise;
@@ -133,6 +139,20 @@ function validate({ description, amountMinor, categoryId, date }) {
     throw new Error("Amount must be greater than zero.");
   if (!Number.isInteger(categoryId)) throw new Error("Choose a category.");
   if (!isRealDate(date)) throw new Error("Date is invalid.");
+}
+
+export async function getMeta(key) {
+  const row = (
+    await db.query("SELECT value FROM meta WHERE key = ?", [key])
+  ).values?.[0];
+  return row?.value ?? null;
+}
+
+export async function setMeta(key, value) {
+  await db.run(
+    "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    [key, value == null ? null : String(value)],
+  );
 }
 
 // A receipt is { title, date, notes, items: [{ name, categoryId,
