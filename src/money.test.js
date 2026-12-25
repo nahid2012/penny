@@ -85,6 +85,9 @@ describe("formatAmount", () => {
     expect(formatAmount(1234567)).toBe("৳12,345.67");
     expect(formatAmount(5)).toBe("৳0.05");
   });
+  it("renders negatives with the minus sign before the currency", () => {
+    expect(formatAmount(-50000)).toBe("-৳500.00");
+  });
 });
 
 describe("monthRange", () => {

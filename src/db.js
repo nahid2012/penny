@@ -145,7 +145,9 @@ function buildReceipt({ title, date, items }) {
     if (!Number.isInteger(it.quantityMilli) || it.quantityMilli <= 0)
       throw new Error(`${at}: quantity must be greater than zero.`);
     const lineTotalMinor = lineTotal(it.unitPriceMinor, it.quantityMilli);
-    if (!lineTotalMinor || lineTotalMinor <= 0)
+    if (lineTotalMinor === null)
+      throw new Error(`${at}: total is too large.`);
+    if (lineTotalMinor <= 0)
       throw new Error(`${at}: total is too small.`);
     return {
       name: it.name.trim(),

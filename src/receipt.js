@@ -31,7 +31,8 @@ export function evaluateItem(it) {
   let lineTotalMinor = null;
   if (unitPriceMinor !== null && quantityMilli !== null) {
     const t = lineTotal(unitPriceMinor, quantityMilli);
-    if (t === null || t <= 0) errors.qty = "Total is too small";
+    if (t === null) errors.qty = "Total is too large";
+    else if (t <= 0) errors.qty = "Total is too small";
     else lineTotalMinor = t;
   }
 

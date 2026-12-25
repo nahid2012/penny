@@ -18,7 +18,14 @@ export default function Settings({ onChanged }) {
   }
 
   const backup = () =>
-    run(async () => setMsg(`Backed up ${await shareBackup()} expenses.`));
+    run(async () => {
+      const count = await shareBackup();
+      setMsg(
+        count === null
+          ? "Backup cancelled."
+          : `Backed up ${count} expenses.`,
+      );
+    });
 
   const restore = (e) =>
     run(async () => {

@@ -16,10 +16,27 @@ export async function shareBackup() {
     await Share.share({ title: "Penny backup", url: uri }); // pick Drive, email, etc.
   } catch (error) {
     if (!/cancel+ed|cancel+led/i.test(error?.message ?? "")) throw error;
+    return null;
   }
   return data.expenses.length;
 }
 
 export async function restoreFromFile(file) {
-  return importAll(JSON.parse(await file.text()));
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (error) {
+    throw new Error("This file is not a valid Penny backup.", { cause: error });
+  }
+  try {
+    return await importAll(data);
+  } catch (error) {
+    if (
+      error?.message === "This is not a Penny backup file." ||
+      error?.message?.startsWith("Row ")
+    ) {
+      throw new Error("This file is not a valid Penny backup.", { cause: error });
+    }
+    throw error;
+  }
 }

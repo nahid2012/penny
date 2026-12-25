@@ -41,6 +41,14 @@ describe("evaluateItem", () => {
   });
   it("rejects a line that rounds to zero", () => {
     expect(evaluateItem(item({ price: "0.01", qty: "0.001" })).ok).toBe(false);
+    expect(evaluateItem(item({ price: "0.01", qty: "0.001" })).errors.qty).toBe(
+      "Total is too small",
+    );
+  });
+  it("reports overflow separately", () => {
+    const r = evaluateItem(item({ price: "1000000", qty: "100000" }));
+    expect(r.ok).toBe(false);
+    expect(r.errors.qty).toBe("Total is too large");
   });
 });
 

@@ -43,11 +43,13 @@ export function lineTotal(unitMinor, qtyMilli) {
 }
 
 export function formatAmount(minor) {
-  const major = (minor / CURRENCY.minorPerMajor).toLocaleString("en-US", {
+  const negative = minor < 0;
+  const absolute = Math.abs(minor);
+  const major = (absolute / CURRENCY.minorPerMajor).toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  return `${CURRENCY.symbol}${major}`;
+  return `${negative ? "-" : ""}${CURRENCY.symbol}${major}`;
 }
 
 // "2026-10" -> { from: "2026-10-01", to: "2026-11-01" } (to is exclusive)
