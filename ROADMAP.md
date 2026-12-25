@@ -1,0 +1,133 @@
+# Penny: implementation plan
+
+Instructions for an AI coding agent working in this repository.
+
+## 1. Project
+
+Penny is a personal expense tracker for one user: React 19 + Capacitor 8 + SQLite, Android, fully offline, currency BDT.
+
+Decisions already made:
+
+- No wallets or account balances. Track money in and money out only.
+- Recurring items include fixed amounts (rent, internet) and variable ones (electricity).
+- Backup must both protect against data loss and make moving to a new phone easy.
+- Frequently typed entries (transport both ways, recharge) must be quick to add, including inside a receipt.
+- No native Android code written by hand.
+
+## 2. Rules
+
+1. Read `README.md`, `src/db.js`, `src/money.js` and the tests before changing anything.
+2. Do **one phase at a time**. After each, stop, report, and wait for the user to test on the phone.
+3. All SQL stays in `src/db.js`.
+4. Migrations are append-only. Never edit an existing one. Each new one ends with `PRAGMA user_version = N;`.
+5. Money is integer minor units; quantities are integer thousandths. No floating-point storage.
+6. `expenses.amount_minor` is the only amount that counts as spending. A receipt is one `expenses` row, and category figures come from `expense_lines`. Never double count.
+7. Multi-row writes use one transaction (`executeSet`).
+8. Every backup format change bumps the version and still reads all older versions. Validate the whole file before deleting anything.
+9. Add tests with each feature. `npm test`, `npm run lint` and `npm run build` must pass before you report done.
+10. The test database (`capacitor-shim.js`) is not the real plugin: its `execute` is not transactional. Anything involving migrations or plugins needs a device check, so list those checks in your report.
+11. Ask before adding a dependency not named here, or when this plan is unclear or contradicts the code.
+
+## Phase 0: fixes
+
+- [ ] `shareBackup` reports success when the share sheet is cancelled. Return `null` on cancel and show "Backup cancelled."
+- [ ] The floating + button can cover the last row. Raise `.app` bottom padding from `96px` to `150px`.
+- [ ] A too-large price × quantity says "Total is too small". Give overflow its own message.
+- [ ] A corrupt restore file shows the raw parser error. Show "This file is not a valid Penny backup."
+- [ ] `formatAmount` must render negatives as `-৳500.00`. Add a test.
+
+**Before Phase 1, ask the user to export a backup and keep a copy off the phone.**
+
+## Phase 1: income
+
+**Data (migration 3).** A separate `income` table: `id`, `description` (non-empty), `amount_minor` (> 0), `source`, `income_date`, `notes`, `created_at`, `updated_at`; index on `income_date`. Sources live in `config.js`: Salary, Freelance, Gift, Other.
+
+**UI**
+
+- Add chooser: third option, "Income", with its own add/edit/delete sheet.
+- Dashboard: main figure is Net (income − spent), with Income and Spent below. Category bars remain spending only. A month with only income is not "empty".
+- History: one list sorted by date, with All / Expenses / Income filter. Income shows `+` in the accent colour. A category filter shows expenses only. Search covers income description and notes.
+- List keys must include the type (`income-3`, `expense-3`), because IDs collide.
+
+**Backup v3.** Add an `income` array. Restore replaces both expenses and income. Restoring a v1 or v2 file clears income, and the confirm dialog must say so. Update the test that expects version 2.
+
+**Done when**
+
+- [ ] A database seeded at v2 with receipts upgrades with identical totals.
+- [ ] Spending totals are unchanged by adding income.
+- [ ] v1, v2 and v3 files restore correctly.
+
+## Phase 2: backup
+
+**Data (migration 4).** `meta (key TEXT PRIMARY KEY, value TEXT)` for backup dates and the last backed-up content hash. It is not exported.
+
+- Settings buttons: **Save to device** (`Directory.Documents`, filename with date and time, show the saved location) and **Share**.
+- Auto-backup: on app start or resume, if data changed and the last auto-backup is over 24 hours old, save to Documents. Keep the newest 5 auto files. Failure must not block the app, but must show in Settings.
+- Before any restore, save a safety copy of current data. If that fails, do not restore.
+- Restore preview: show the file's date and number of expenses, receipts and income entries before confirming.
+- Show "Last shared" and remind the user after 14 days. A copy in Documents does not survive a lost phone.
+
+Check the Filesystem plugin's current documentation for Android permissions. After a reinstall the app may not be able to list older files itself, so restore must keep using the file picker.
+
+**Done when (on device)**
+
+- [ ] The saved file is visible in a file manager.
+- [ ] A shared file restores on a fresh install.
+
+## Phase 3: quick-add presets
+
+**Data (migration 5).** `presets`: `id`, `label`, `category_id`, `unit_price_minor` (nullable for amounts that vary), `quantity_milli` (default 1000), `position`.
+
+Example: "Office rickshaw, both ways" is Transport, price one way, quantity 2. These examples are illustrations; do not seed any.
+
+- Settings: add, edit, delete and reorder presets.
+- Add chooser: preset chips. Tapping one opens the expense sheet prefilled with today's date; one more tap saves. With no price, focus the amount field.
+- Receipt editor: preset chips above "+ Add item". Tapping adds an item with name, category, price and quantity filled in. If the only item is blank, replace it.
+- `ExpenseSheet` treats its `expense` prop as "editing", so pass prefill through a separate prop. An untouched prefill closes without a discard prompt.
+
+**Backup v4** adds `presets`.
+
+**Done when**
+
+- [ ] A fixed-price preset is saved in two taps after opening the chooser.
+- [ ] A preset item inside a receipt counts once, under its own category.
+
+## Phase 4: recurring and reminders
+
+**Data (migration 6).** `recurring`: `id`, `kind` (`expense` or `income`), `title`, `amount_minor` (nullable), `category_id` (expense), `source` (income), `mode` (`auto` or `ask`), `frequency` (`weekly`, `monthly`, `yearly`), `anchor_date`, `next_due`, `remind_days_before`, `active`.
+
+- `auto` (rent, internet): requires an amount and posts a normal row when due.
+- `ask` (electricity): appears on the Dashboard as due; the user enters the amount, or skips.
+- Catch up every missed date on app start and resume.
+- Insert the row and advance `next_due` in the **same transaction**. Guard against concurrent runs (StrictMode runs effects twice).
+- Monthly dates clamp to the month's end and keep the original day: 31 Jan, 28 Feb, 31 Mar.
+- Editing or deleting a template never changes rows already posted.
+
+**Reminders.** First the Dashboard "Due and upcoming" card. Then `@capacitor/local-notifications`: inexact scheduling, request permission only when the user enables reminders, cancel and reschedule on app open and after edits.
+
+**Backup v5** adds `recurring`, including `next_due`, so restoring does not post duplicates.
+
+**Done when**
+
+- [ ] Three missed months create exactly three rows, and reopening creates none.
+- [ ] The Dashboard card works with notifications denied.
+
+## Phase 5: polish
+
+- [ ] History grouped by day with day totals.
+- [ ] Undo after delete, replacing delete confirm dialogs.
+- [ ] Description suggestions from past entries.
+- [ ] Tap a category bar to open History filtered to that category and month.
+- [ ] "vs last month" on the Dashboard.
+- [ ] Keep History filters when switching tabs.
+
+## Out of scope
+
+Wallets, budgets, app lock, widgets, cloud sync, CSV export. Do not build these unless the user asks.
+
+## Report after each phase
+
+1. What changed, by file.
+2. Test, lint and build results.
+3. What the user should check on the phone.
+4. Anything you were unsure about.
