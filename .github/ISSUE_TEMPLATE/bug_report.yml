@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a reproducible problem in Penny.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include real expenses, backup files, credentials, or other personal data.
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: Describe what should have happened.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Include the steps that reproduce the problem.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Penny version
+      placeholder: "For example, 1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version and device
+      placeholder: "For example, Android 15, Pixel 8a"
+    validations:
+      required: false

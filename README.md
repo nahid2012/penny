@@ -1,43 +1,86 @@
 # Penny
 
-Personal expense tracker. Single user, fully offline, Android (React + Capacitor + SQLite). Currency: BDT (`src/config.js`).
+Penny is a private, offline-first expense tracker for Android. Record everyday
+expenses or itemized receipts, review spending by month and category, search
+your history, and export a backup when you choose. Amounts are shown in
+Bangladeshi taka (BDT).
 
-## Setup
+Penny has no account or cloud-sync service. Expense data is stored in a local
+SQLite database on the device. Exported backups contain your financial data;
+keep them somewhere you trust.
 
-Requires Node.js 22.12 or newer.
+## What it does
 
-    npm install
-    npm run build
-    npx cap sync
-    npx cap open android   # run on a device from Android Studio
+- Record, edit, and delete one-line expenses.
+- Record shopping receipts with item names, categories, unit prices, quantities,
+  and optional notes.
+- Browse monthly totals, category breakdowns, and recent expenses.
+- Search and filter history by date and category.
+- Export a portable JSON backup or restore one from a file.
+- Work offline; data entry and reports do not require a Penny server.
 
-## Data
+## Get started
 
-SQLite database `penny` is created on first launch. Schema changes are
-append-only migrations in `src/db.js` (tracked with `PRAGMA user_version`).
-All SQL lives in `src/db.js`.
+### Requirements
 
-### Expenses and receipts
+- Node.js 22.12 or later (npm is included with Node.js).
+- Android Studio and its Android SDK for building and running the Android app.
+- JDK 21 for Gradle builds (Android Studio includes a compatible JDK).
 
-Every purchase is exactly one row in `expenses`, and `expenses.amount_minor`
-is the only amount that counts toward totals.
+### Build and run
 
-- `kind = 'simple'`: a plain expense (rent, a payment, one purchase).
-- `kind = 'receipt'`: an itemised shopping list. Its amount is the sum of its
-  rows in `expense_items` (name, category, unit price, quantity, line total),
-  written in the same transaction as the items.
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+npx cap sync android
+npx cap open android
+```
 
-Per-category numbers read the `expense_lines` view: one line per simple
-expense and one per receipt item, never the receipt row itself. That is what
-keeps a receipt from being counted twice, and makes category sums equal the
-month total. Quantities are stored as integer thousandths (1.5 kg = 1500).
+In Android Studio, wait for Gradle sync, then run the `app` configuration on an
+emulator or connected device. For a command-line debug APK build, run:
 
-## Backup
+```sh
+cd android
+./gradlew assembleDebug
+```
 
-Settings → Export backup (JSON, shared via Android share sheet). Backup
-format is version 2 (includes receipts); version 1 files still restore.
-Settings → Restore from file replaces all expenses.
+On Windows, use `.\gradlew.bat assembleDebug` instead. The debug APK is written
+to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-## Tests
+`npm run dev` starts the Vite development server for frontend work. It does not
+by itself provide the native Android SQLite runtime. See
+[Development](docs/development.md) for the project structure and workflow.
 
-    npm test      # money/quantity maths, receipt validation and totals
+## Backups and data
+
+Use **Settings → Export backup** to open Android's share sheet and choose where
+to save or send a JSON backup. **Restore from file replaces all existing
+expenses** after validating the backup. Keep an additional copy outside the
+app: uninstalling or losing the device can make local data unavailable.
+
+Penny's SQLite database is stored in the app's private data area and is not
+encrypted by Penny itself. Android's device backup and transfer behavior can
+also depend on OS and device settings. Read [Data and backups](docs/data-and-backups.md)
+before relying on a backup or handling sensitive records.
+
+## Documentation
+
+- [How Penny works](docs/architecture.md) — app structure, storage, totals, and
+  database migrations.
+- [Data and backups](docs/data-and-backups.md) — local data, backup format, and
+  restore behavior.
+- [Development](docs/development.md) — setup, scripts, tests, and contribution
+  workflow.
+- [Release checklist](docs/release.md) — versioning, Android signing, and
+  publishing checks.
+- [Privacy notes](docs/privacy.md) — what data Penny stores and how it moves.
+- [Security policy](SECURITY.md) — reporting a security issue.
+
+## Project status
+
+Penny targets Android and is maintained as a single-user, on-device app. There
+is no hosted service, account system, or cross-device synchronization. The
+project does not currently define an open-source license; see the
+[release checklist](docs/release.md) before redistributing it.
