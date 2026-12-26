@@ -47,12 +47,26 @@ version for tagged releases.
 5. Publish the artifact, checksums if provided, release notes, and a link to
    the privacy/data documentation using the chosen distribution channel.
 
-The repository does not include a signing key or automated signed-release
-workflow. A debug APK is for testing and is not a publishable release.
+The Android build is restricted to `arm64-v8a` for both debug and release
+variants. Release APKs are built and published automatically when a `v*` tag
+points to a commit on `main`. The workflow runs the project checks, creates a
+signed APK, verifies its signature, and attaches it to the GitHub Release.
+
+Configure these repository Actions secrets before tagging a release:
+
+- `ANDROID_KEYSTORE_BASE64` — the base64-encoded release keystore file.
+- `ANDROID_KEYSTORE_PASSWORD` — the keystore password.
+- `ANDROID_KEY_ALIAS` — the signing key alias.
+- `ANDROID_KEY_PASSWORD` — the signing key password.
+
+Keep the original keystore and passwords backed up securely; losing the key
+can prevent updates to an app already distributed under the same application
+ID. The workflow writes the decoded keystore only to the temporary runner
+directory and does not attach signing material to the release.
 
 ## GitHub release
 
-After the final checks pass, create a version tag (for example, `v1.0.0`) that
-matches the app version, then create a GitHub Release from that tag. Attach only
-the signed artifact intended for users; do not attach debug builds, signing
-materials, device data, or backup files.
+After the final checks pass, push a version tag (for example, `v1.0.0`) that
+matches the app version and points to a commit on `main`. The workflow creates
+the GitHub Release with generated notes and attaches the signed APK. Do not
+attach debug builds, signing materials, device data, or backup files.
