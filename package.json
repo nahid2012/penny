@@ -1,7 +1,12 @@
 {
   "name": "penny",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Offline personal expense tracker for Android",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nahid2012/penny.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
