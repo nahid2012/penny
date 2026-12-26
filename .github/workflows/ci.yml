@@ -26,7 +26,7 @@ jobs:
       - run: npm run lint
       - run: npm test
         env:
-        NODE_OPTIONS: --experimental-sqlite
+          NODE_OPTIONS: --experimental-sqlite
       - run: npm run build
       - run: npx cap sync android
       - name: Build Android debug APK
