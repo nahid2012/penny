@@ -12,7 +12,7 @@ Decisions already made:
 - Recurring items include fixed amounts (rent, internet) and variable ones (electricity).
 - Backup must both protect against data loss and make moving to a new phone easy.
 - Frequently typed entries (transport both ways, recharge) must be quick to add, including inside a receipt.
-- No native Android code written by hand.
+- Android-specific backup-folder access uses a small custom SAF plugin; do not request broad external-storage permissions.
 
 ## 2. Rules
 
@@ -59,20 +59,35 @@ Decisions already made:
 
 ## Phase 2: backup
 
-**Data (migration 4).** `meta (key TEXT PRIMARY KEY, value TEXT)` for backup dates and the last backed-up content hash. It is not exported.
+**Data (migration 4).** `meta (key TEXT PRIMARY KEY, value TEXT)` for backup
+dates and the last backed-up content hash. It is not exported.
 
-- [x] Settings buttons: **Save to device** (`Directory.Documents`, filename with date and time, show the saved location) and **Share**.
-- [x] Auto-backup: on app start or resume, if data changed and the last auto-backup is over 24 hours old, save to Documents. Keep the newest 5 auto files. Failure must not block the app, but must show in Settings.
-- [x] Before any restore, save a safety copy of current data. If that fails, do not restore.
-- [x] Restore preview: show the file's date and number of expenses, receipts and income entries before confirming.
-- [x] Show "Last shared" and remind the user after 14 days. A copy in Documents does not survive a lost phone.
+- [x] Settings actions: daily private backups, **Save to device** in public
+  `Documents/Penny`, and **Share backup**.
+- [x] Daily private backups run on app start/resume and keep the newest 7.
+- [x] Weekly public backups use a custom Android SAF plugin, require a
+  user-granted Documents tree, and keep the newest 5.
+- [x] If weekly public backups are unavailable, ask about making a manual
+  backup monthly.
+- [x] Backup failures do not prevent app startup and are surfaced to the user.
+- [x] Before restore, save a safety copy of current data. If that fails, do not
+  restore.
+- [x] Restore preview shows the file date and counts before confirming.
 
-Check the Filesystem plugin's current documentation for Android permissions. After a reinstall the app may not be able to list older files itself, so restore must keep using the file picker.
+Automatic backups only run while the app starts or resumes; they are not
+scheduled while Penny is closed. Daily backups are private and are deleted on
+uninstall. Public Documents files survive uninstall, but the access grant does
+not, so after reinstall the user must select Documents again. A copy on the
+phone does not protect against losing the phone.
 
 **Done when (on device)**
 
 - [ ] The saved file is visible in a file manager.
-- [ ] A shared file restores on a fresh install.
+- [ ] Daily private backups rotate, and weekly SAF backups appear in
+      `Documents/Penny`.
+- [ ] Manual Save to device and Share backup work.
+- [ ] After reinstall, the app requests the Documents grant again and can use
+      existing public backups.
 
 ## Phase 3: quick-add presets
 

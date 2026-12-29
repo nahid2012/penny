@@ -57,11 +57,20 @@ by itself provide the native Android SQLite runtime. See
 
 ## Backups and data
 
-Use **Settings → Share backup** to open Android's share sheet and choose where
-to save or send a JSON backup. **Restore from file replaces all existing
-expenses, income, quick-add presets, and recurring templates** after validating
-the backup. Keep an additional copy outside the app: uninstalling or losing the
-device can make local data unavailable.
+Penny creates a daily backup in its private app storage and keeps the newest
+seven. These daily copies are removed when the app is uninstalled. Weekly
+backups and **Save to device** use `Documents/Penny` through Android's Storage
+Access Framework (SAF). Select the device's Documents folder once in Settings
+to grant access; if weekly backups are unavailable, Penny asks about making a
+manual backup monthly. Public Documents backups remain after uninstall, but
+Android removes the access grant, so select Documents again after reinstalling.
+
+Automatic backups run when Penny is opened or resumed, not while the app stays
+closed. **Settings → Share backup** opens Android's share sheet for an
+additional copy. **Restore from file replaces all existing expenses, income,
+quick-add presets, and recurring templates** after validating the backup.
+Keep an additional copy somewhere separate from the phone to protect against
+device loss.
 
 Penny's SQLite database is stored in the app's private data area and is not
 encrypted by Penny itself. Android's device backup and transfer behavior can

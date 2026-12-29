@@ -10,11 +10,19 @@ database is not encrypted by Penny itself.
 Android device backup and device-to-device transfer may be governed by OS and
 device settings.
 
-When you export, Penny creates a JSON backup in temporary app storage and asks
-Android to share it using the system share sheet. Any destination you select
-(for example, another app or a cloud drive) is outside Penny's control. Exported
-JSON files are not encrypted by Penny and should be handled as sensitive
-financial data. Restore replaces existing entries with the selected backup.
+Daily automatic backups are stored in Penny's private app storage and are
+deleted when the app is uninstalled. Weekly automatic backups and manual
+**Save to device** copies are stored in `Documents/Penny` after the user grants
+access to the Documents folder through Android's Storage Access Framework.
+Those public files remain after uninstall, while Android revokes Penny's
+folder-access grant. Weekly automatic checks run only while the app starts or
+resumes.
+
+**Share backup** creates a JSON file in temporary app storage and opens
+Android's share sheet. Any destination selected there (for example, another
+app or a cloud drive) is outside Penny's control. Backup JSON files are not
+encrypted by Penny and should be handled as sensitive financial data. Restore
+replaces existing entries with the selected backup.
 
 This document describes the current app behavior; it is not a legal privacy
 policy or a guarantee about Android, the device manufacturer, or other apps.

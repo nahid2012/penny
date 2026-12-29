@@ -16,6 +16,13 @@ version for tagged releases.
 - [ ] Check backup export and restore, including a version 1 backup and the
   current version 6 backup with receipts, income, presets, and recurring
   templates. Confirm restore replacement behavior is clear.
+- [ ] On Android, grant SAF access to the device's Documents folder; confirm
+  manual and weekly backups appear in `Documents/Penny`.
+- [ ] Verify daily private backup retention, weekly public retention, and the
+  monthly manual-backup prompt when the public folder is unavailable.
+- [ ] Confirm public backup files remain after uninstall, then reinstall and
+  verify Penny asks for the Documents grant again. Daily private backups are
+  expected to be removed by uninstall.
 - [ ] Review app permissions, privacy notes, and the Android app label, icon,
   and version shown to users.
 - [ ] Decide and add a project license before inviting redistribution. No

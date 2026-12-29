@@ -1,0 +1,177 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  writeFile: vi.fn(),
+  readdir: vi.fn(),
+  deleteFile: vi.fn(),
+  share: vi.fn(),
+  exportAll: vi.fn(),
+  importAll: vi.fn(),
+  getMeta: vi.fn(),
+  setMeta: vi.fn(),
+  getDocumentsFolder: vi.fn(),
+  chooseDocumentsFolder: vi.fn(),
+  writeBackup: vi.fn(),
+  listBackups: vi.fn(),
+  deleteBackup: vi.fn(),
+}));
+
+vi.mock("@capacitor/filesystem", () => ({
+  Filesystem: {
+    writeFile: mocks.writeFile,
+    readdir: mocks.readdir,
+    deleteFile: mocks.deleteFile,
+  },
+  Directory: { Data: "DATA", Cache: "CACHE" },
+  Encoding: { UTF8: "utf8" },
+}));
+
+vi.mock("@capacitor/share", () => ({
+  Share: { share: mocks.share },
+}));
+
+vi.mock("./db", () => ({
+  exportAll: mocks.exportAll,
+  importAll: mocks.importAll,
+  getMeta: mocks.getMeta,
+  setMeta: mocks.setMeta,
+}));
+
+vi.mock("./money", () => ({
+  todayLocal: () => "2026-01-15",
+}));
+
+vi.mock("./backup-folder", () => ({
+  BackupFolder: {
+    getDocumentsFolder: mocks.getDocumentsFolder,
+    chooseDocumentsFolder: mocks.chooseDocumentsFolder,
+    writeBackup: mocks.writeBackup,
+    listBackups: mocks.listBackups,
+    deleteBackup: mocks.deleteBackup,
+  },
+}));
+
+import { runAutoBackup, saveBackupToDevice } from "./backup";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+describe("backup schedules", () => {
+  let metadata;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-15T12:00:00Z"));
+    metadata = {};
+    vi.clearAllMocks();
+    mocks.exportAll.mockResolvedValue({
+      app: "penny",
+      version: 6,
+      expenses: [],
+      income: [],
+      presets: [],
+      recurring: [],
+    });
+    mocks.getMeta.mockImplementation(async (key) => metadata[key] ?? null);
+    mocks.setMeta.mockImplementation(async (key, value) => {
+      metadata[key] = value;
+    });
+    mocks.writeFile.mockResolvedValue({ uri: "file:///private/backup.json" });
+    mocks.readdir.mockResolvedValue({ files: [] });
+    mocks.getDocumentsFolder.mockResolvedValue({
+      configured: true,
+      location: "Documents/Penny",
+    });
+    mocks.writeBackup.mockImplementation(async ({ name }) => ({
+      uri: `content://documents/${name}`,
+      name,
+    }));
+    mocks.listBackups.mockResolvedValue({ files: [] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("writes daily backups privately and weekly backups to the selected public folder", async () => {
+    mocks.readdir.mockResolvedValue({
+      files: Array.from({ length: 8 }, (_, i) => ({
+        name: `penny-daily-${String(i + 1).padStart(2, "0")}.json`,
+      })),
+    });
+    mocks.listBackups.mockResolvedValue({
+      files: Array.from({ length: 6 }, (_, i) =>
+        `penny-weekly-${String(i + 1).padStart(2, "0")}.json`,
+      ),
+    });
+
+    const result = await runAutoBackup();
+
+    expect(result).toMatchObject({ dailyRan: true, weeklyRan: true });
+    expect(mocks.writeFile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: expect.stringMatching(/^backups\/penny-daily-.*\.json$/),
+        directory: "DATA",
+        recursive: true,
+      }),
+    );
+    expect(mocks.writeBackup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: expect.stringMatching(/^penny-weekly-.*\.json$/),
+      }),
+    );
+    expect(mocks.deleteFile).toHaveBeenCalledWith({
+      path: "backups/penny-daily-01.json",
+      directory: "DATA",
+    });
+    expect(mocks.deleteBackup).toHaveBeenCalledWith({
+      name: "penny-weekly-01.json",
+    });
+    expect(metadata.lastDailyDate).toBe("2026-01-15");
+    expect(metadata.lastWeeklyAt).toBe(new Date().toISOString());
+  });
+
+  it("does not repeat daily or weekly backups before their next interval", async () => {
+    metadata.lastDailyDate = "2026-01-15";
+    metadata.lastWeeklyAt = new Date(Date.now() - 6 * DAY_MS).toISOString();
+
+    const result = await runAutoBackup();
+
+    expect(result).toMatchObject({ dailyRan: false, weeklyRan: false });
+    expect(mocks.writeFile).not.toHaveBeenCalled();
+    expect(mocks.writeBackup).not.toHaveBeenCalled();
+  });
+
+  it("asks for a manual backup monthly while public folder access is unavailable", async () => {
+    mocks.getDocumentsFolder.mockResolvedValue({ configured: false });
+
+    expect((await runAutoBackup()).manualBackupReminderDue).toBe(true);
+    expect(metadata.lastManualPromptAt).toBe(new Date().toISOString());
+    expect((await runAutoBackup()).manualBackupReminderDue).toBe(false);
+
+    vi.setSystemTime(new Date(Date.now() + 30 * DAY_MS));
+    expect((await runAutoBackup()).manualBackupReminderDue).toBe(true);
+  });
+
+  it("uses the monthly manual reminder when a weekly public write fails", async () => {
+    mocks.writeBackup.mockRejectedValue(new Error("Public folder unavailable."));
+
+    const result = await runAutoBackup();
+
+    expect(result).toMatchObject({
+      weeklyRan: false,
+      manualBackupReminderDue: true,
+    });
+    expect(metadata.lastWeeklyError).toBe("Public folder unavailable.");
+  });
+
+  it("saves a manual device backup into Documents/Penny", async () => {
+    const result = await saveBackupToDevice();
+
+    expect(mocks.writeBackup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: expect.stringMatching(/^penny-manual-.*\.json$/),
+      }),
+    );
+    expect(result.path).toMatch(/^Documents\/Penny\/penny-manual-/);
+  });
+});

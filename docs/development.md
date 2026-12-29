@@ -46,8 +46,9 @@ behavior on Android as well.
 | `src/db.js` | SQLite initialization, migrations, recurring schedules, validation, queries, and backup import/export. |
 | `src/money.js` | Currency parsing/formatting, date helpers, and integer receipt arithmetic. |
 | `src/receipt.js` | Receipt draft validation and category aggregation. |
+| `src/backup.js` / `src/backup-folder.js` | Backup tiers and the JavaScript bridge to Android SAF. |
 | `src/*.test.js` | Unit and SQLite integration tests, including recurring payment and backup behavior. |
-| `android/` | Capacitor Android application and Gradle project. |
+| `android/` | Capacitor Android app, Gradle project, and the SAF `BackupFolderPlugin`. |
 | `capacitor.config.json` | Capacitor application ID, name, and web asset directory. |
 
 ## Before opening a pull request

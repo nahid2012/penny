@@ -12,13 +12,36 @@ Android may include app data in device backup or transfer according to the
 Android version and device settings; review those settings if that matters for
 your use.
 
+## Device backups
+
+Penny makes two kinds of automatic backups when the app starts or resumes:
+
+- **Daily private backups** are saved in Penny's app-private storage. Penny
+  keeps the newest seven. They need no folder permission, but Android removes
+  them when Penny is uninstalled.
+- **Weekly public backups** are saved in `Documents/Penny` through Android's
+  Storage Access Framework. In Settings, select the device's Documents folder
+  to grant Penny persistent read/write access. Penny keeps the newest five
+  weekly backups. If it cannot make a weekly public backup, the app asks about
+  making a manual backup monthly.
+
+Automatic scheduling only runs when Penny opens or resumes; it does not run
+while the app stays closed. **Save to device** also writes to `Documents/Penny`
+and requires the folder grant. **Share backup** opens Android's share sheet.
+
+Files in `Documents/Penny` remain after uninstall, but the SAF permission is
+revoked; after reinstalling, select Documents again to let Penny access the
+folder. Neither private nor public copies protect against device loss or
+damage, so use **Share backup** to keep an additional copy somewhere separate
+from the phone.
+
 ## Export
 
 In **Settings**, select **Share backup**. Penny writes a JSON file in the
 temporary app cache and invokes Android's share sheet. Choose a destination you
-trust and keep a separate copy. A backup contains expenses, income, receipt
-details, presets, recurring schedules, and related amounts, dates, categories,
-and notes. It is not encrypted by Penny.
+trust. A backup contains expenses, income, receipt details, presets, recurring
+schedules, and related amounts, dates, categories, and notes. It is not
+encrypted by Penny.
 
 The current export format is version 6 and contains:
 

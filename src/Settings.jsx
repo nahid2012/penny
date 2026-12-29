@@ -4,6 +4,8 @@ import {
   restoreFromFile,
   saveBackupToDevice,
   getBackupStatus,
+  chooseBackupFolder,
+  runAutoBackup,
   parseRestoreFile,
 } from "./backup";
 import { CURRENCY, INCOME_SOURCES } from "./config";
@@ -26,6 +28,7 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [backupStatus, setBackupStatus] = useState(null);
+  const [backupFolder, setBackupFolder] = useState(null);
   const [remindSharedCopy, setRemindSharedCopy] = useState(true);
   const [presetRows, setPresetRows] = useState(presets);
   const [editingPresetId, setEditingPresetId] = useState(null);
@@ -61,6 +64,10 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
     getBackupStatus()
       .then((status) => {
         setBackupStatus(status);
+        setBackupFolder({
+          configured: status.backupFolderConfigured,
+          location: status.backupFolderConfigured ? "Documents/Penny" : null,
+        });
         setRemindSharedCopy(
           !status.lastShared ||
             Date.now() - new Date(status.lastShared).getTime() >
@@ -93,7 +100,26 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
   const saveToDevice = () =>
     run(async () => {
       const result = await saveBackupToDevice();
-      setMsg(`Saved ${result.count} expenses to Documents: ${result.path}`);
+      setMsg(`Saved ${result.count} expenses to Documents/Penny: ${result.path}`);
+    });
+
+  const chooseDocumentsFolder = () =>
+    run(async () => {
+      const selected = await chooseBackupFolder();
+      if (selected.cancelled) {
+        setMsg("Folder selection cancelled.");
+        return;
+      }
+      if (!selected.configured)
+        throw new Error("Could not enable Documents/Penny backups.");
+      setBackupFolder(selected);
+      const result = await runAutoBackup();
+      setBackupStatus(await getBackupStatus());
+      setMsg(
+        result.weeklyRan
+          ? "Documents/Penny selected and weekly backup created."
+          : "Documents/Penny selected for weekly backups.",
+      );
     });
 
   const restore = (e) =>
@@ -299,13 +325,24 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
       <section className="card">
         <h3>Backup</h3>
         <p className="muted">
-          Your data lives only on this phone. Back up regularly and keep a copy
-          somewhere else (Drive, email, another device).
+          Daily snapshots stay in app-private storage and are deleted if Penny
+          is uninstalled. Weekly and device-saved backups use shared
+          Documents/Penny after you choose Documents once. If unavailable,
+          Penny asks monthly about making a manual backup.
         </p>
         <button className="btn primary" onClick={backup}>
           Share backup
         </button>
-        <button className="btn ghost" onClick={saveToDevice}>
+        <button className="btn ghost" onClick={chooseDocumentsFolder}>
+          {backupFolder?.configured
+            ? "Change Documents backup folder"
+            : "Choose Documents backup folder"}
+        </button>
+        <button
+          className="btn ghost"
+          onClick={saveToDevice}
+          disabled={!backupFolder?.configured}
+        >
           Save to device
         </button>
         <button className="btn ghost" onClick={() => fileRef.current.click()}>
@@ -325,19 +362,30 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
         )}
         {backupStatus?.lastSavedAt && (
           <p className="muted">
-            Last saved to device:{" "}
+            Last manual device backup:{" "}
             {new Date(backupStatus.lastSavedAt).toLocaleString()}
           </p>
         )}
-        {backupStatus?.lastAutoAt && (
+        {backupStatus?.lastDailyAt && (
           <p className="muted">
-            Last auto-backup:{" "}
-            {new Date(backupStatus.lastAutoAt).toLocaleString()}
+            Last daily private backup:{" "}
+            {new Date(backupStatus.lastDailyAt).toLocaleString()}
           </p>
         )}
-        {backupStatus?.lastAutoError && (
+        {backupStatus?.lastDailyError && (
           <p className="error" role="alert">
-            Auto-backup failed: {backupStatus.lastAutoError}
+            Daily backup failed: {backupStatus.lastDailyError}
+          </p>
+        )}
+        {backupStatus?.lastWeeklyAt && (
+          <p className="muted">
+            Last weekly public backup:{" "}
+            {new Date(backupStatus.lastWeeklyAt).toLocaleString()}
+          </p>
+        )}
+        {backupStatus?.lastWeeklyError && (
+          <p className="error" role="alert">
+            Weekly backup unavailable: {backupStatus.lastWeeklyError}
           </p>
         )}
         {remindSharedCopy && (

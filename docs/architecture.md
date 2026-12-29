@@ -55,6 +55,20 @@ Database migrations are currently at schema version 7. Backup JSON has its own
 version and the current export format is version 6; see
 [Data and backups](data-and-backups.md).
 
+## Backup storage
+
+`src/backup.js` coordinates daily private backups, weekly public backups,
+manual exports, restore safety copies, and retention. Daily files live in the
+app's private `Directory.Data` storage. Public files are managed by
+`BackupFolderPlugin.java` using Android's Storage Access Framework; the user
+grants access to `Documents`, and the plugin creates and manages
+`Documents/Penny` using persisted content-URI permissions. It deliberately
+does not request broad external-storage permissions.
+
+Automatic backup checks run on app startup and resume. They are not scheduled
+for execution while the app is closed. SAF grants do not survive uninstall,
+although public files do.
+
 ## Money and receipt invariants
 
 Money is stored as integer minor units (one BDT = 100 minor units), not binary

@@ -2,22 +2,21 @@ import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { exportAll, importAll, getMeta, setMeta } from "./db";
 import { todayLocal } from "./money";
+import { BackupFolder } from "./backup-folder";
 
-const AUTO_PREFIX = "penny-auto-";
-
-function contentHash(text) {
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
+const PRIVATE_BACKUP_DIRECTORY = "backups";
+const DAILY_PREFIX = "penny-daily-";
+const WEEKLY_PREFIX = "penny-weekly-";
+const DAILY_BACKUP_LIMIT = 7;
+const WEEKLY_BACKUP_LIMIT = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+const MANUAL_REMINDER_INTERVAL_MS = 30 * DAY_MS;
 
 function timestamp() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}${String(d.getMilliseconds()).padStart(3, "0")}`;
 }
 
 async function backupJson() {
@@ -27,28 +26,57 @@ async function backupJson() {
 
 export async function saveBackupToDevice() {
   const { data, json } = await backupJson();
-  const path = `${timestamp().replace(/-/g, "-")}-penny.json`;
-  const result = await Filesystem.writeFile({
-    path,
+  const folder = await BackupFolder.getDocumentsFolder();
+  if (!folder.configured)
+    throw new Error("Choose the Documents folder before saving a device backup.");
+  const result = await BackupFolder.writeBackup({
+    name: `penny-manual-${timestamp()}.json`,
     data: json,
-    directory: Directory.Documents,
-    encoding: Encoding.UTF8,
   });
-  await setMeta("lastSavedHash", contentHash(json));
-  await setMeta("lastSavedAt", new Date().toISOString());
-  return { count: data.expenses.length, path: result.uri ?? path };
+  const savedAt = new Date().toISOString();
+  await setMeta("lastManualBackupAt", savedAt);
+  await setMeta("lastSavedAt", savedAt);
+  return {
+    count: data.expenses.length,
+    path: `Documents/Penny/${result.name}`,
+  };
 }
 
 export async function getBackupStatus() {
-  const [lastShared, lastSavedAt, lastAutoAt, lastAutoError] =
+  const [
+    lastShared,
+    lastSavedAt,
+    lastDailyAt,
+    lastDailyError,
+    lastWeeklyAt,
+    lastWeeklyError,
+    lastManualBackupAt,
+  ] =
     await Promise.all([
       getMeta("lastSharedAt"),
       getMeta("lastSavedAt"),
-      getMeta("lastAutoAt"),
-      getMeta("lastAutoError"),
+      getMeta("lastDailyAt"),
+      getMeta("lastDailyError"),
+      getMeta("lastWeeklyAt"),
+      getMeta("lastWeeklyError"),
+      getMeta("lastManualBackupAt"),
     ]);
-  return { lastShared, lastSavedAt, lastAutoAt, lastAutoError };
+  const folder = await BackupFolder.getDocumentsFolder();
+  return {
+    lastShared,
+    lastSavedAt,
+    lastDailyAt,
+    lastDailyError,
+    lastWeeklyAt,
+    lastWeeklyError,
+    lastManualBackupAt,
+    backupFolderConfigured: folder.configured,
+  };
 }
+
+export const getBackupFolder = () => BackupFolder.getDocumentsFolder();
+export const chooseBackupFolder = () =>
+  BackupFolder.chooseDocumentsFolder();
 
 export async function shareBackup() {
   const { data, json } = await backupJson();
@@ -58,6 +86,7 @@ export async function shareBackup() {
     data: json,
     directory: Directory.Cache,
     encoding: Encoding.UTF8,
+    recursive: true,
   });
   try {
     await Share.share({ title: "Penny backup", url: uri }); // pick Drive, email, etc.
@@ -65,8 +94,9 @@ export async function shareBackup() {
     if (!/cancel+ed|cancel+led/i.test(error?.message ?? "")) throw error;
     return null;
   }
-  await setMeta("lastSharedAt", new Date().toISOString());
-  await setMeta("lastSavedHash", contentHash(json));
+  const savedAt = new Date().toISOString();
+  await setMeta("lastSharedAt", savedAt);
+  await setMeta("lastManualBackupAt", savedAt);
   return data.expenses.length;
 }
 
@@ -97,12 +127,13 @@ export async function parseRestoreFile(file) {
 
 async function safetyCopy() {
   const { json } = await backupJson();
-  const path = `penny-safety-${timestamp()}.json`;
+  const path = `${PRIVATE_BACKUP_DIRECTORY}/penny-safety-${timestamp()}.json`;
   await Filesystem.writeFile({
     path,
     data: json,
-    directory: Directory.Documents,
+    directory: Directory.Data,
     encoding: Encoding.UTF8,
+    recursive: true,
   });
   return path;
 }
@@ -128,49 +159,121 @@ export async function restoreFromFile(fileOrData) {
   }
 }
 
-export async function runAutoBackup() {
-  try {
-    const { data, json } = await backupJson();
-    const hash = contentHash(json);
-    const [lastAutoAt, lastHash] = await Promise.all([
-      getMeta("lastAutoAt"),
-      getMeta("lastSavedHash"),
-    ]);
-    const changed = lastHash !== hash;
-    const due =
-      !lastAutoAt ||
-      Date.now() - new Date(lastAutoAt).getTime() >= 24 * 60 * 60 * 1000;
-    if (!changed || !due) return { ran: false };
-
-    const path = `${AUTO_PREFIX}${timestamp()}.json`;
-    await Filesystem.writeFile({
-      path,
-      data: json,
-      directory: Directory.Documents,
-      encoding: Encoding.UTF8,
+async function prunePrivateBackups(prefix, keep) {
+  const files = await Filesystem.readdir({
+    path: PRIVATE_BACKUP_DIRECTORY,
+    directory: Directory.Data,
+  });
+  const names = files.files
+    .map((file) => typeof file === "string" ? file : file.name)
+    .filter((name) => name?.startsWith(prefix))
+    .sort()
+    .reverse();
+  for (const name of names.slice(keep)) {
+    await Filesystem.deleteFile({
+      path: `${PRIVATE_BACKUP_DIRECTORY}/${name}`,
+      directory: Directory.Data,
     });
-    await setMeta("lastAutoAt", new Date().toISOString());
-    await setMeta("lastSavedHash", hash);
-    await setMeta("lastAutoError", "");
-
-    const files = await Filesystem.readdir({
-      path: "",
-      directory: Directory.Documents,
-    });
-    const oldAuto = files.files
-      .map((file) => typeof file === "string" ? file : file.name)
-      .filter((name) => name?.startsWith(AUTO_PREFIX))
-      .sort()
-      .reverse();
-    for (const name of oldAuto.slice(5)) {
-      await Filesystem.deleteFile({
-        path: name,
-        directory: Directory.Documents,
-      });
-    }
-    return { ran: true, count: data.expenses.length };
-  } catch (error) {
-    await setMeta("lastAutoError", error?.message ?? "Auto-backup failed.");
-    return { ran: false, error: error?.message ?? "Auto-backup failed." };
   }
+}
+
+async function pruneWeeklyBackups() {
+  const { files } = await BackupFolder.listBackups();
+  const names = files
+    .filter((name) => name.startsWith(WEEKLY_PREFIX))
+    .sort()
+    .reverse();
+  for (const name of names.slice(WEEKLY_BACKUP_LIMIT)) {
+    await BackupFolder.deleteBackup({ name });
+  }
+}
+
+async function manualBackupReminderDue() {
+  const [lastManualBackupAt, lastManualPromptAt] = await Promise.all([
+    getMeta("lastManualBackupAt"),
+    getMeta("lastManualPromptAt"),
+  ]);
+  const latest = [lastManualBackupAt, lastManualPromptAt]
+    .filter(Boolean)
+    .map((value) => new Date(value).getTime())
+    .filter(Number.isFinite)
+    .sort((a, b) => b - a)[0];
+  if (
+    latest !== undefined &&
+    Date.now() - latest < MANUAL_REMINDER_INTERVAL_MS
+  )
+    return false;
+  await setMeta("lastManualPromptAt", new Date().toISOString());
+  return true;
+}
+
+export async function runAutoBackup() {
+  const { json } = await backupJson();
+  const result = {
+    dailyRan: false,
+    weeklyRan: false,
+    manualBackupReminderDue: false,
+  };
+
+  const today = todayLocal();
+  try {
+    const lastDailyDate = await getMeta("lastDailyDate");
+    if (lastDailyDate !== today) {
+      const name = `${DAILY_PREFIX}${timestamp()}.json`;
+      await Filesystem.writeFile({
+        path: `${PRIVATE_BACKUP_DIRECTORY}/${name}`,
+        data: json,
+        directory: Directory.Data,
+        encoding: Encoding.UTF8,
+        recursive: true,
+      });
+      await prunePrivateBackups(DAILY_PREFIX, DAILY_BACKUP_LIMIT);
+      await setMeta("lastDailyDate", today);
+      await setMeta("lastDailyAt", new Date().toISOString());
+      await setMeta("lastDailyError", "");
+      result.dailyRan = true;
+    }
+  } catch (error) {
+    await setMeta("lastDailyError", error?.message ?? "Daily backup failed.");
+  }
+
+  let publicBackupAvailable;
+  try {
+    const folder = await BackupFolder.getDocumentsFolder();
+    publicBackupAvailable = folder.configured;
+    if (publicBackupAvailable) {
+      const lastWeeklyAt = await getMeta("lastWeeklyAt");
+      const lastWeeklyTime = lastWeeklyAt
+        ? new Date(lastWeeklyAt).getTime()
+        : NaN;
+      const weeklyDue =
+        !Number.isFinite(lastWeeklyTime) ||
+        Date.now() - lastWeeklyTime >= WEEK_MS;
+      if (weeklyDue) {
+        await BackupFolder.writeBackup({
+          name: `${WEEKLY_PREFIX}${timestamp()}.json`,
+          data: json,
+        });
+        await pruneWeeklyBackups();
+        await setMeta("lastWeeklyAt", new Date().toISOString());
+        result.weeklyRan = true;
+      }
+      await setMeta("lastWeeklyError", "");
+    } else {
+      await setMeta(
+        "lastWeeklyError",
+        "Choose the Documents folder to enable weekly public backups.",
+      );
+    }
+  } catch (error) {
+    publicBackupAvailable = false;
+    await setMeta(
+      "lastWeeklyError",
+      error?.message ?? "Weekly public backup failed.",
+    );
+  }
+
+  if (!publicBackupAvailable)
+    result.manualBackupReminderDue = await manualBackupReminderDue();
+  return result;
 }

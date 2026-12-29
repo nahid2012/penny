@@ -13,7 +13,7 @@ import "./styles.css";
 import "./receipt.css";
 
 import { tap } from "./haptics";
-import { runAutoBackup } from "./backup";
+import { runAutoBackup, shareBackup } from "./backup";
 import { rescheduleNotifications } from "./notifications";
 
 export default function App() {
@@ -40,11 +40,35 @@ export default function App() {
     search: "",
     type: "all",
   });
-  const showToast = (message, action) => {
+  const showToast = useCallback((message, action) => {
     const id = Date.now();
     setToast({ id, message, action });
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2200);
-  };
+  }, []);
+
+  const runScheduledBackups = useCallback(async () => {
+    let result;
+    try {
+      result = await runAutoBackup();
+    } catch (error) {
+      showToast(`Automatic backup failed: ${error.message}`);
+      return;
+    }
+    if (
+      result.manualBackupReminderDue &&
+      window.confirm(
+        "Penny could not make a weekly backup in Documents/Penny. Make a manual backup now?",
+      )
+    ) {
+      try {
+        const count = await shareBackup();
+        if (count === null) showToast("Backup cancelled.");
+        else showToast(`Shared backup of ${count} expenses.`);
+      } catch (error) {
+        showToast(`Backup failed: ${error.message}`);
+      }
+    }
+  }, [showToast]);
 
   const registerBackHandler = useCallback((handler) => {
     backHandlerRef.current = handler;
@@ -70,19 +94,24 @@ export default function App() {
       setPresets(await listPresets());
       setReady(true);
       await catchUpRecurring();
-      await runAutoBackup();
+      await runScheduledBackups();
       await rescheduleNotifications();
     })().catch((e) => setError(e.message));
-  }, []);
+  }, [runScheduledBackups]);
 
   useEffect(() => {
     let active = true;
     let listener;
     CapacitorApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive && active) {
-        catchUpRecurring();
-        runAutoBackup();
-        rescheduleNotifications();
+        (async () => {
+          await catchUpRecurring();
+          await runScheduledBackups();
+          await rescheduleNotifications();
+        })().catch((error) => {
+          console.error("Failed to refresh app data on resume:", error);
+          showToast(error.message || "Could not refresh app data.");
+        });
       }
     }).then((handle) => {
       if (active) listener = handle;
@@ -92,7 +121,7 @@ export default function App() {
       active = false;
       listener?.remove();
     };
-  }, []);
+  }, [runScheduledBackups, showToast]);
 
   useEffect(() => {
     let active = true;
