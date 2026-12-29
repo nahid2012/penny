@@ -114,6 +114,10 @@ const MIGRATIONS = [
    );
    CREATE INDEX idx_recurring_due ON recurring(next_due);
    PRAGMA user_version = 6;`,
+
+  `ALTER TABLE recurring ADD COLUMN default_amount_minor INTEGER
+     CHECK (default_amount_minor IS NULL OR default_amount_minor > 0);
+   PRAGMA user_version = 7;`,
 ];
 
 let initPromise;
@@ -762,6 +766,12 @@ function validateRecurring(r) {
     r.amountMinor > MAX_AMOUNT_MINOR
   ))
     throw new Error("Amount must be greater than zero.");
+  if (r.mode === "ask" && r.defaultAmountMinor != null && (
+    !Number.isSafeInteger(r.defaultAmountMinor) ||
+    r.defaultAmountMinor <= 0 ||
+    r.defaultAmountMinor > MAX_AMOUNT_MINOR
+  ))
+    throw new Error("Default amount must be greater than zero.");
   if (r.kind === "expense" && !Number.isInteger(r.categoryId))
     throw new Error("Choose a category.");
   if (r.kind === "income" && !r.source?.trim())
@@ -775,6 +785,7 @@ export async function listRecurring() {
     await db.query(
       `SELECT r.id, r.kind, r.title,
               r.amount_minor AS amountMinor,
+              r.default_amount_minor AS defaultAmountMinor,
               r.category_id AS categoryId,
               c.name AS category,
               r.source, r.mode, r.frequency,
@@ -792,13 +803,14 @@ export async function addRecurring(r) {
   validateRecurring(r);
   await db.run(
     `INSERT INTO recurring
-      (kind, title, amount_minor, category_id, source, mode, frequency,
-       anchor_date, next_due, remind_days_before, active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (kind, title, amount_minor, default_amount_minor, category_id, source,
+       mode, frequency, anchor_date, next_due, remind_days_before, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       r.kind,
       r.title.trim(),
       r.mode === "auto" ? r.amountMinor : null,
+      r.mode === "ask" ? r.defaultAmountMinor ?? null : null,
       r.kind === "expense" ? r.categoryId : null,
       r.kind === "income" ? r.source.trim() : null,
       r.mode,
@@ -815,13 +827,14 @@ export async function updateRecurring(id, r) {
   validateRecurring(r);
   const result = await db.run(
     `UPDATE recurring SET kind = ?, title = ?, amount_minor = ?,
-       category_id = ?, source = ?, mode = ?, frequency = ?,
+       default_amount_minor = ?, category_id = ?, source = ?, mode = ?, frequency = ?,
        anchor_date = ?, next_due = ?, remind_days_before = ?, active = ?
      WHERE id = ?`,
     [
       r.kind,
       r.title.trim(),
       r.mode === "auto" ? r.amountMinor : null,
+      r.mode === "ask" ? r.defaultAmountMinor ?? null : null,
       r.kind === "expense" ? r.categoryId : null,
       r.kind === "income" ? r.source.trim() : null,
       r.mode,
@@ -894,7 +907,9 @@ export async function listRecurringDue() {
   return (
     await db.query(
       `SELECT r.id, r.kind, r.title,
-              r.amount_minor AS amountMinor, r.category_id AS categoryId,
+              r.amount_minor AS amountMinor,
+              r.default_amount_minor AS defaultAmountMinor,
+              r.category_id AS categoryId,
               c.name AS category, r.source, r.mode, r.frequency,
               r.anchor_date AS anchorDate, r.next_due AS nextDue,
               r.remind_days_before AS remindDaysBefore
@@ -952,6 +967,42 @@ export async function postRecurringAsk(id, amountMinor) {
   await db.executeSet(set, true);
 }
 
+export async function postRecurringEarly(id, paidDate = todayLocal()) {
+  if (!isRealDate(paidDate))
+    throw new Error("Enter a valid payment date.");
+  const r = (
+    await db.query(
+      `SELECT * FROM recurring
+       WHERE id = ? AND active = 1 AND mode = 'auto' AND next_due > ?`,
+      [id, paidDate],
+    )
+  ).values?.[0];
+  if (!r) throw new Error("Recurring item is not scheduled for early payment.");
+
+  const next = addRecurringDate(r.next_due, r.frequency, r.anchor_date);
+  const set = [];
+  if (r.kind === "expense") {
+    set.push({
+      statement: `INSERT INTO expenses
+        (description, amount_minor, category_id, expense_date, kind)
+        VALUES (?, ?, ?, ?, 'simple')`,
+      values: [r.title, r.amount_minor, r.category_id, paidDate],
+    });
+  } else {
+    set.push({
+      statement: `INSERT INTO income
+        (description, amount_minor, source, income_date)
+        VALUES (?, ?, ?, ?)`,
+      values: [r.title, r.amount_minor, r.source, paidDate],
+    });
+  }
+  set.push({
+    statement: "UPDATE recurring SET next_due = ? WHERE id = ?",
+    values: [next, r.id],
+  });
+  await db.executeSet(set, true);
+}
+
 export async function exportAll() {
   const rows = (
     await db.query(
@@ -988,6 +1039,7 @@ export async function exportAll() {
   const recurring = (
     await db.query(
       `SELECT r.id, r.kind, r.title, r.amount_minor AS amountMinor,
+              r.default_amount_minor AS defaultAmountMinor,
               c.name AS category, r.source, r.mode, r.frequency,
               r.anchor_date AS anchorDate, r.next_due AS nextDue,
               r.remind_days_before AS remindDaysBefore, r.active
@@ -997,7 +1049,7 @@ export async function exportAll() {
   ).values;
   return {
     app: "penny",
-    version: 5,
+    version: 6,
     currency: CURRENCY.code,
     exportedAt: new Date().toISOString(),
     expenses: rows.map(({ id, ...x }) =>
@@ -1022,6 +1074,7 @@ export async function exportAll() {
       kind: r.kind,
       title: r.title,
       amountMinor: r.amountMinor,
+      defaultAmountMinor: r.defaultAmountMinor,
       category: r.category,
       source: r.source,
       mode: r.mode,
@@ -1036,18 +1089,18 @@ export async function exportAll() {
 
 // Replaces all expenses. Everything is validated BEFORE anything is deleted,
 // and the writes run in one transaction, so a bad file changes nothing.
-// Accepts backup versions 1 through 4.
+// Accepts backup versions 1 through 6.
 export async function importAll(data) {
   if (data?.app !== "penny" || !Array.isArray(data.expenses))
     throw new Error("This is not a Penny backup file.");
   const version = data.version ?? 1;
-  if (version > 5)
+  if (version > 6)
     throw new Error("This backup was made by a newer version of Penny.");
   if (version >= 3 && !Array.isArray(data.income))
     throw new Error("This backup is missing income data.");
   if (version === 4 && !Array.isArray(data.presets))
     throw new Error("This backup is missing preset data.");
-  if (version === 5 && (!Array.isArray(data.presets) || !Array.isArray(data.recurring)))
+  if (version >= 5 && (!Array.isArray(data.presets) || !Array.isArray(data.recurring)))
     throw new Error("This backup is missing preset or recurring data.");
 
   const byName = new Map((await listCategories()).map((c) => [c.name, c.id]));
@@ -1165,7 +1218,7 @@ export async function importAll(data) {
       }
     }
   }
-  if (version === 5) {
+  if (version >= 5) {
     for (const [i, x] of data.recurring.entries()) {
       try {
         const categoryId =
@@ -1180,19 +1233,22 @@ export async function importAll(data) {
           anchorDate: x.anchorDate,
           nextDue: x.nextDue,
           amountMinor: x.amountMinor,
+          defaultAmountMinor: x.defaultAmountMinor,
           categoryId,
           source: x.source,
           remindDaysBefore: x.remindDaysBefore,
         });
         set.push({
           statement: `INSERT INTO recurring
-            (kind, title, amount_minor, category_id, source, mode, frequency,
-             anchor_date, next_due, remind_days_before, active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            (kind, title, amount_minor, default_amount_minor, category_id,
+             source, mode, frequency, anchor_date, next_due,
+             remind_days_before, active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           values: [
             x.kind,
             x.title.trim(),
             x.mode === "auto" ? x.amountMinor : null,
+            x.mode === "ask" ? x.defaultAmountMinor ?? null : null,
             categoryId,
             x.kind === "income" ? x.source.trim() : null,
             x.mode,

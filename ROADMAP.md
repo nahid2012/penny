@@ -94,23 +94,31 @@ Example: "Office rickshaw, both ways" is Transport, price one way, quantity 2. T
 
 ## Phase 4: recurring and reminders
 
-**Data (migration 6).** `recurring`: `id`, `kind` (`expense` or `income`), `title`, `amount_minor` (nullable), `category_id` (expense), `source` (income), `mode` (`auto` or `ask`), `frequency` (`weekly`, `monthly`, `yearly`), `anchor_date`, `next_due`, `remind_days_before`, `active`.
+**Data (migrations 6–7).** `recurring`: `id`, `kind` (`expense` or `income`), `title`, `amount_minor` (nullable), `default_amount_minor` (optional default for `ask`), `category_id` (expense), `source` (income), `mode` (`auto` or `ask`), `frequency` (`weekly`, `monthly`, `yearly`), `anchor_date`, `next_due`, `remind_days_before`, `active`.
 
-- `auto` (rent, internet): requires an amount and posts a normal row when due.
-- `ask` (electricity): appears on the Dashboard as due; the user enters the amount, or skips.
+- `auto` (rent, internet): requires a fixed amount and posts a normal row when
+  due. Before the scheduled date, the user can record it as paid today; the
+  next occurrence remains aligned to the original schedule.
+- `ask` (electricity): appears on the Dashboard as due; the user enters the
+  amount, or skips. An optional default amount can prefill each occurrence.
 - Catch up every missed date on app start and resume.
 - Insert the row and advance `next_due` in the **same transaction**. Guard against concurrent runs (StrictMode runs effects twice).
 - Monthly dates clamp to the month's end and keep the original day: 31 Jan, 28 Feb, 31 Mar.
 - Editing or deleting a template never changes rows already posted.
 
-**Reminders.** First the Dashboard "Due and upcoming" card. Then `@capacitor/local-notifications`: inexact scheduling, request permission only when the user enables reminders, cancel and reschedule on app open and after edits.
+**Reminders.** The Dashboard has a "Due and upcoming" card, and optional
+`@capacitor/local-notifications` reminders are scheduled inexactly. Permission
+is requested only when the user enables reminders; reminders are rescheduled
+on app open and after edits.
 
-**Backup v5** adds `recurring`, including `next_due`, so restoring does not post duplicates.
+**Backup v5** adds `recurring`, including `next_due`, so restoring does not post duplicates. **Backup v6** adds optional default amounts for `ask` recurring items.
 
 **Done when**
 
 - [x] Three missed months create exactly three rows, and reopening creates none.
 - [x] The Dashboard card works with notifications denied.
+- [x] A fixed recurring payment can be recorded before its due date without
+  shifting the next scheduled occurrence.
 
 ## Phase 5: polish
 

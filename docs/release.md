@@ -13,8 +13,9 @@ version for tagged releases.
 - [ ] Run `npm ci`, `npm run lint`, `npm test`, and `npm run build`.
 - [ ] Run `npx cap sync android`, then build and test on a clean Android
   emulator/device.
-- [ ] Check backup export and restore, including a version 1 backup and a
-  version 2 receipt backup. Confirm restore replacement behavior is clear.
+- [ ] Check backup export and restore, including a version 1 backup and the
+  current version 6 backup with receipts, income, presets, and recurring
+  templates. Confirm restore replacement behavior is clear.
 - [ ] Review app permissions, privacy notes, and the Android app label, icon,
   and version shown to users.
 - [ ] Decide and add a project license before inviting redistribution. No

@@ -43,10 +43,10 @@ behavior on Android as well.
 | Path | Responsibility |
 | --- | --- |
 | `src/App.jsx` | App shell, navigation, database startup, and modal routing. |
-| `src/db.js` | SQLite initialization, migrations, validation, queries, and backup import/export. |
+| `src/db.js` | SQLite initialization, migrations, recurring schedules, validation, queries, and backup import/export. |
 | `src/money.js` | Currency parsing/formatting, date helpers, and integer receipt arithmetic. |
 | `src/receipt.js` | Receipt draft validation and category aggregation. |
-| `src/*.test.js` | Unit and SQLite integration tests. |
+| `src/*.test.js` | Unit and SQLite integration tests, including recurring payment and backup behavior. |
 | `android/` | Capacitor Android application and Gradle project. |
 | `capacitor.config.json` | Capacitor application ID, name, and web asset directory. |
 

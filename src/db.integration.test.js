@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { todayLocal } from "../src/money.js";
 
 // Pre-existing v1 database (migration 1 applied + data) to prove the upgrade.
 globalThis.__seed = (raw) => {
@@ -122,7 +123,7 @@ describe("receipts", () => {
       quantityMilli: 1000,
     });
     const dump = await db.exportAll();
-    expect(dump.version).toBe(5);
+    expect(dump.version).toBe(6);
     expect(dump.presets.length).toBe(2);
   });
 
@@ -146,6 +147,38 @@ describe("receipts", () => {
       (x) => x.description === "Rent" && x.amountMinor === 100000,
     );
     expect(rentRows).toHaveLength(3);
+  });
+
+  it("records a fixed recurring payment early without shifting its schedule", async () => {
+    await db.addRecurring({
+      kind: "expense",
+      title: "Early rent",
+      amountMinor: 100000,
+      categoryId: cats.Bills,
+      source: null,
+      mode: "auto",
+      frequency: "monthly",
+      anchorDate: "2099-12-20",
+      nextDue: "2099-12-20",
+      remindDaysBefore: 0,
+      active: true,
+    });
+    const rent = (await db.listRecurring()).find(
+      (item) => item.title === "Early rent",
+    );
+
+    await db.postRecurringEarly(rent.id, "2099-12-03");
+
+    const payment = (await db.listExpenses()).find(
+      (item) => item.description === "Early rent",
+    );
+    expect(payment.date).toBe("2099-12-03");
+    expect(payment.amountMinor).toBe(100000);
+    expect((await db.listRecurring()).find((item) => item.id === rent.id).nextDue)
+      .toBe("2100-01-20");
+    await expect(db.postRecurringEarly(rent.id, "2100-01-20")).rejects.toThrow(
+      /not scheduled for early payment/,
+    );
   });
 
   it("stores a receipt as ONE expense equal to the sum of its items", async () => {
@@ -276,7 +309,7 @@ describe("receipts", () => {
     });
     const before = await db.monthSummary(ym);
     const dump = JSON.parse(JSON.stringify(await db.exportAll()));
-    expect(dump.version).toBe(5);
+    expect(dump.version).toBe(6);
     expect(dump.income.length).toBeGreaterThanOrEqual(1);
     await db.importAll(dump);
     expect(await db.monthSummary(ym)).toEqual(before);
@@ -332,5 +365,72 @@ describe("receipts", () => {
     const s = await db.monthSummary(ym);
     expect(s.total).toBeLessThan(before.total);
     expect(s.byCategory.reduce((a, c) => a + c.total, 0)).toBe(s.total);
+  });
+
+  it("saves editable Ask defaults and preserves them in backups", async () => {
+    const today = todayLocal();
+    await db.addRecurring({
+      kind: "expense",
+      title: "Electricity",
+      amountMinor: null,
+      defaultAmountMinor: 12500,
+      categoryId: cats.Bills,
+      source: null,
+      mode: "ask",
+      frequency: "monthly",
+      anchorDate: today,
+      nextDue: today,
+      remindDaysBefore: 0,
+      active: true,
+    });
+    let electricity = (await db.listRecurring()).find(
+      (item) => item.title === "Electricity",
+    );
+    expect(electricity.amountMinor).toBeNull();
+    expect(electricity.defaultAmountMinor).toBe(12500);
+    expect(
+      (await db.listRecurringDue()).find((item) => item.title === "Electricity")
+        .defaultAmountMinor,
+    ).toBe(12500);
+
+    await db.updateRecurring(electricity.id, {
+      kind: "expense",
+      title: "Electricity",
+      amountMinor: null,
+      defaultAmountMinor: 15000,
+      categoryId: cats.Bills,
+      source: null,
+      mode: "ask",
+      frequency: "monthly",
+      anchorDate: today,
+      nextDue: today,
+      remindDaysBefore: 0,
+      active: true,
+    });
+    const backup = JSON.parse(JSON.stringify(await db.exportAll()));
+    expect(backup.version).toBe(6);
+    expect(
+      backup.recurring.find((item) => item.title === "Electricity")
+        .defaultAmountMinor,
+    ).toBe(15000);
+    await db.importAll(backup);
+    electricity = (await db.listRecurring()).find(
+      (item) => item.title === "Electricity",
+    );
+    expect(electricity.defaultAmountMinor).toBe(15000);
+
+    await db.importAll({
+      ...backup,
+      version: 5,
+      recurring: backup.recurring.map((item) => {
+        const oldItem = { ...item };
+        delete oldItem.defaultAmountMinor;
+        return oldItem;
+      }),
+    });
+    electricity = (await db.listRecurring()).find(
+      (item) => item.title === "Electricity",
+    );
+    expect(electricity.defaultAmountMinor).toBeNull();
   });
 });

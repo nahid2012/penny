@@ -212,10 +212,21 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
         recurringForm.mode === "auto" ? parseAmount(recurringForm.amount) : null;
       if (recurringForm.mode === "auto" && amountMinor === null)
         throw new Error("Enter a valid recurring amount.");
+      const defaultAmountMinor =
+        recurringForm.mode === "ask" && recurringForm.amount.trim()
+          ? parseAmount(recurringForm.amount)
+          : null;
+      if (
+        recurringForm.mode === "ask" &&
+        recurringForm.amount.trim() &&
+        defaultAmountMinor === null
+      )
+        throw new Error("Enter a valid default amount.");
       const payload = {
         kind: recurringForm.kind,
         title: recurringForm.title,
         amountMinor,
+        defaultAmountMinor,
         categoryId:
           recurringForm.kind === "expense"
             ? Number(recurringForm.categoryId)
@@ -240,12 +251,14 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
 
   const editRecurring = (r) => {
     setEditingRecurringId(r.id);
+    const amountMinor =
+      r.mode === "auto" ? r.amountMinor : r.defaultAmountMinor;
     setRecurringForm({
       kind: r.kind,
       title: r.title,
       amount:
-        r.amountMinor != null
-          ? (r.amountMinor / CURRENCY.minorPerMajor).toFixed(2)
+        amountMinor != null
+          ? (amountMinor / CURRENCY.minorPerMajor).toFixed(2)
           : "",
       categoryId: r.categoryId ?? cats[0]?.id ?? "",
       source: r.source ?? "Salary",
@@ -380,23 +393,32 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
                 setRecurringForm({ ...recurringForm, mode: e.target.value })
               }
             >
-              <option value="auto">Auto</option>
-              <option value="ask">Ask</option>
+              <option value="auto">Auto — fixed, post automatically</option>
+              <option value="ask">Ask — variable, review each time</option>
             </select>
           </label>
         </div>
+        {recurringForm.mode === "ask" && (
+          <p className="muted">
+            Enter an optional default to prefill the amount when this item is
+            due. You can change it before adding each occurrence.
+          </p>
+        )}
+        <label>
+          {recurringForm.mode === "auto"
+            ? "Fixed amount"
+            : "Default amount (optional)"}
+          <input
+            inputMode="decimal"
+            value={recurringForm.amount}
+            onChange={(e) =>
+              setRecurringForm({ ...recurringForm, amount: e.target.value })
+            }
+            placeholder="0.00"
+          />
+        </label>
         {recurringForm.mode === "auto" && (
-          <label>
-            Amount
-            <input
-              inputMode="decimal"
-              value={recurringForm.amount}
-              onChange={(e) =>
-                setRecurringForm({ ...recurringForm, amount: e.target.value })
-              }
-              placeholder="0.00"
-            />
-          </label>
+          <p className="muted">Automatically posted at this amount each time.</p>
         )}
         {recurringForm.kind === "expense" ? (
           <label>

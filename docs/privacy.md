@@ -5,7 +5,8 @@ expense data in a local SQLite database in Android app-private storage. It
 does not provide an account, Penny-hosted backend, or synchronization service.
 
 Entries can include descriptions, dates, amounts, categories, receipt item
-names, quantities, and notes. The database is not encrypted by Penny itself.
+names, quantities, notes, and recurring income or expense schedules. The
+database is not encrypted by Penny itself.
 Android device backup and device-to-device transfer may be governed by OS and
 device settings.
 

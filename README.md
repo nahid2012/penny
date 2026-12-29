@@ -5,7 +5,7 @@ expenses or itemized receipts, review spending by month and category, search
 your history, and export a backup when you choose. Amounts are shown in
 Bangladeshi taka (BDT).
 
-Penny has no account or cloud-sync service. Expense data is stored in a local
+Penny has no account or cloud-sync service. Financial data is stored in a local
 SQLite database on the device. Exported backups contain your financial data;
 keep them somewhere you trust.
 
@@ -16,6 +16,8 @@ keep them somewhere you trust.
   and optional notes.
 - Browse monthly totals, category breakdowns, and recent expenses.
 - Search and filter history by date and category.
+- Schedule fixed or variable recurring income and expenses, with reminders and
+  the option to record a fixed bill as paid before its scheduled date.
 - Export a portable JSON backup or restore one from a file.
 - Work offline; data entry and reports do not require a Penny server.
 
@@ -55,10 +57,11 @@ by itself provide the native Android SQLite runtime. See
 
 ## Backups and data
 
-Use **Settings → Export backup** to open Android's share sheet and choose where
+Use **Settings → Share backup** to open Android's share sheet and choose where
 to save or send a JSON backup. **Restore from file replaces all existing
-expenses** after validating the backup. Keep an additional copy outside the
-app: uninstalling or losing the device can make local data unavailable.
+expenses, income, quick-add presets, and recurring templates** after validating
+the backup. Keep an additional copy outside the app: uninstalling or losing the
+device can make local data unavailable.
 
 Penny's SQLite database is stored in the app's private data area and is not
 encrypted by Penny itself. Android's device backup and transfer behavior can

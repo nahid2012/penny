@@ -37,8 +37,23 @@ The current schema has:
 - `expenses`: one row per transaction. Amounts are integer minor units.
 - `expense_items`: receipt lines with integer unit prices, quantities, and line
   totals.
+- `income`: income transactions.
+- `presets`: reusable quick-add expense entries.
+- `recurring`: recurring income and expense templates, including their next
+  scheduled date and whether they post automatically or need review.
 - `expense_lines`: a view that represents each simple expense once and each
   receipt item once for category reporting.
+
+Recurring items can be weekly, monthly, or yearly. Automatic items post at
+their scheduled date when the app starts or resumes. Before that date, a fixed
+item can be recorded as paid today; its transaction uses today's date, while
+the next occurrence is calculated from the original schedule. Variable items
+appear on the Dashboard for the user to enter an amount or skip. A variable
+item may have a default amount that prefills the entry but can be changed.
+
+Database migrations are currently at schema version 7. Backup JSON has its own
+version and the current export format is version 6; see
+[Data and backups](data-and-backups.md).
 
 ## Money and receipt invariants
 
@@ -64,6 +79,7 @@ restore operations are transactional.
 ## Tests
 
 Vitest covers amount and quantity arithmetic, receipt validation and totals,
-database migration from schema version 1, filtering, and backup round-trips.
+recurring schedules and early payments, database migration from schema version
+1, filtering, and backup round-trips.
 The database tests use `capacitor-shim.js` to provide SQLite in the Node test
 environment; this shim is not the Android runtime.

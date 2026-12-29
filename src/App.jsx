@@ -147,6 +147,7 @@ export default function App() {
         {tab === "home" && (
           <Dashboard
             version={version}
+            onChanged={changed}
             onEdit={openRow}
             onCategory={(categoryId, selectedMonth) => {
               setHistoryFilters((f) => ({
