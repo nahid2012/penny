@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listTransactions } from "./db";
 import { formatAmount, addDays, formatDate } from "./money";
 import { TransactionRow, Empty } from "./components";
+import { summarizeTransactions } from "./history-summary";
 
 export default function History({
   cats,
@@ -20,16 +21,28 @@ export default function History({
     },
   );
   const [rows, setRows] = useState([]);
-  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [queryState, setQueryState] = useState({ key: "", error: "" });
+  const queryKey = JSON.stringify([f, version, retry]);
+  const invalidRange = f.from && f.to && f.from > f.to;
+  const requestPending = !invalidRange && queryState.key !== queryKey;
+  const error = queryState.key === queryKey ? queryState.error : "";
   const updateFilters = (next) => {
     setF(next);
     onFiltersChange?.(next);
   };
-  const set = (k) => (e) => updateFilters({ ...f, [k]: e.target.value });
+  const set = (k) => (e) => {
+    const value = e.target.value;
+    updateFilters({
+      ...f,
+      [k]: value,
+      ...(k === "type" && value === "income" ? { categoryId: "" } : {}),
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
-    if (f.from && f.to && f.from > f.to) {
+    if (invalidRange) {
       return () => {
         cancelled = true;
       };
@@ -44,26 +57,26 @@ export default function History({
       .then((r) => {
         if (!cancelled) {
           setRows(r);
-          setError("");
+          setQueryState({ key: queryKey, error: "" });
         }
       })
       .catch((e) => {
         console.error("Failed to load history:", e);
-        if (!cancelled) setError("Could not load history.");
+        if (!cancelled) {
+          setRows([]);
+          setQueryState({ key: queryKey, error: "Could not load history." });
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [f, version]);
+  }, [f, version, retry, invalidRange, queryKey]);
 
   // shareMinor = the part of each expense that matches the category filter
   // (a receipt only contributes its matching items), so filtered totals add up.
-  const invalidRange = f.from && f.to && f.from > f.to;
-  const visibleRows = invalidRange ? [] : rows;
-  const total = visibleRows.reduce(
-    (sum, x) => sum + (x.type === "income" ? x.amountMinor : x.shareMinor),
-    0,
-  );
+  const visibleRows =
+    invalidRange || requestPending || error ? [] : rows;
+  const totals = summarizeTransactions(visibleRows);
   const filtered =
     f.from || f.to || f.categoryId || f.search || f.type !== "all";
   const period =
@@ -83,13 +96,17 @@ export default function History({
 
   return (
     <>
+      <h2 className="view-heading">History</h2>
       <section className="card filters">
-        <input
-          type="search"
-          placeholder="Search titles, items and notes"
-          value={f.search}
-          onChange={set("search")}
-        />
+        <label>
+          Search
+          <input
+            type="search"
+            placeholder="Titles, items and notes"
+            value={f.search}
+            onChange={set("search")}
+          />
+        </label>
         <div className="two">
           <label>
             From
@@ -100,19 +117,32 @@ export default function History({
             <input type="date" value={f.to} onChange={set("to")} />
           </label>
         </div>
-        <select value={f.categoryId} onChange={set("categoryId")}>
-          <option value="">All categories</option>
-          {cats.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select value={f.type} onChange={set("type")}>
-          <option value="all">All</option>
-          <option value="expenses">Expenses</option>
-          <option value="income">Income</option>
-        </select>
+        <label>
+          Category
+          <select
+            value={f.categoryId}
+            onChange={set("categoryId")}
+            disabled={f.type === "income"}
+          >
+            <option value="">All categories</option>
+            {cats.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Transaction type
+          <select value={f.type} onChange={set("type")}>
+            <option value="all">All</option>
+            <option value="expenses">Expenses</option>
+            <option value="income">Income</option>
+          </select>
+        </label>
+        {f.type === "income" && (
+          <p className="muted">Categories apply to expenses only.</p>
+        )}
         {filtered && (
           <button
             className="btn ghost small"
@@ -137,49 +167,73 @@ export default function History({
         </p>
       )}
 
-      <p className="summary-line">
-        <strong>{formatAmount(total)}</strong> · {visibleRows.length}{" "}
-        transaction{visibleRows.length === 1 ? "" : "s"} · {period}
-      </p>
+      {error && (
+        <button
+          type="button"
+          className="btn ghost small"
+          onClick={() => setRetry((value) => value + 1)}
+        >
+          Retry
+        </button>
+      )}
 
-      {visibleRows.length === 0 ? (
-        <Empty
-          title={filtered ? "No matches" : "No expenses yet"}
-          hint={
-            filtered
-              ? "Try loosening the filters."
-              : "Tap + to record your first expense."
-          }
-        />
-      ) : (
-        <div className="day-list">
-          {[...groups.entries()].map(([date, rows]) => {
-            const dayTotal = rows.reduce(
-              (sum, x) =>
-                sum +
-                (x.type === "income" ? x.amountMinor : x.shareMinor),
-              0,
-            );
-            return (
-              <section className="card" key={date}>
-                <div className="day-head">
-                  <strong>{formatDate(date)}</strong>
-                  <span>{formatAmount(dayTotal)}</span>
-                </div>
-                <ul className="list">
-                  {rows.map((x, i) => (
-                    <TransactionRow
-                      key={`${x.type}-${x.id}`}
-                      x={x}
-                      i={i}
-                      onClick={onEdit}
-                    />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+      {requestPending ? (
+        <p className="muted" role="status">Loading transactions…</p>
+      ) : !invalidRange && !error && (
+        <>
+          <section className="history-summary" aria-label="Filtered totals">
+            <div className="history-net">
+              <span>Net</span>
+              <strong>{formatAmount(totals.net)}</strong>
+            </div>
+            <div className="history-totals">
+              <span>Income <strong>{formatAmount(totals.income)}</strong></span>
+              <span>Expenses <strong>{formatAmount(totals.expenses)}</strong></span>
+              <span>
+                {visibleRows.length} transaction{visibleRows.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <p className="summary-period">{period}</p>
+          </section>
+          {visibleRows.length === 0 ? (
+            <Empty
+              title={filtered ? "No matches" : "No expenses yet"}
+              hint={
+                filtered
+                  ? "Try loosening the filters."
+                  : "Tap + to record your first expense."
+              }
+            />
+          ) : (
+            <div className="day-list">
+              {[...groups.entries()].map(([date, rows]) => {
+                const dayTotals = summarizeTransactions(rows);
+                return (
+                  <section className="card" key={date}>
+                    <div className="day-head">
+                      <strong>{formatDate(date)}</strong>
+                      <span>
+                        Income {formatAmount(dayTotals.income)} · Expenses{" "}
+                        {formatAmount(dayTotals.expenses)} · Net{" "}
+                        {formatAmount(dayTotals.net)}
+                      </span>
+                    </div>
+                    <ul className="list">
+                      {rows.map((x, i) => (
+                        <TransactionRow
+                          key={`${x.type}-${x.id}`}
+                          x={x}
+                          i={i}
+                          onClick={onEdit}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </>
   );

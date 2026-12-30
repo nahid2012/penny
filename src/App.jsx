@@ -19,6 +19,7 @@ import { rescheduleNotifications } from "./notifications";
 export default function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [bootAttempt, setBootAttempt] = useState(0);
   const [cats, setCats] = useState([]);
   const [presets, setPresets] = useState([]);
   const [tab, setTab] = useState("home");
@@ -43,7 +44,7 @@ export default function App() {
   const showToast = useCallback((message, action) => {
     const id = Date.now();
     setToast({ id, message, action });
-    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2200);
+    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 10000);
   }, []);
 
   const runScheduledBackups = useCallback(async () => {
@@ -63,7 +64,7 @@ export default function App() {
       try {
         const count = await shareBackup();
         if (count === null) showToast("Backup cancelled.");
-        else showToast(`Shared backup of ${count} expenses.`);
+        else showToast("Shared backup with all Penny data.");
       } catch (error) {
         showToast(`Backup failed: ${error.message}`);
       }
@@ -88,16 +89,38 @@ export default function App() {
   ];
 
   useEffect(() => {
+    let active = true;
     (async () => {
-      await initDb();
-      setCats(await listCategories());
-      setPresets(await listPresets());
-      setReady(true);
-      await catchUpRecurring();
-      await runScheduledBackups();
-      await rescheduleNotifications();
-    })().catch((e) => setError(e.message));
-  }, [runScheduledBackups]);
+      try {
+        await initDb();
+        const [categories, savedPresets] = await Promise.all([
+          listCategories(),
+          listPresets(),
+        ]);
+        if (!active) return;
+        setCats(categories);
+        setPresets(savedPresets);
+        setError("");
+        setReady(true);
+      } catch (error) {
+        if (active) setError(error.message || "Penny could not open its data.");
+        return;
+      }
+
+      try {
+        await catchUpRecurring();
+        await runScheduledBackups();
+        await rescheduleNotifications();
+      } catch (error) {
+        console.error("Failed to finish startup tasks:", error);
+        if (active)
+          showToast(error.message || "Some startup tasks could not finish.");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [bootAttempt, runScheduledBackups, showToast]);
 
   useEffect(() => {
     let active = true;
@@ -145,7 +168,28 @@ export default function App() {
     };
   }, []);
 
-  if (!ready) return <p className="boot">{error || "Loading…"}</p>;
+  if (!ready)
+    return (
+      <main className="boot">
+        {error ? (
+          <>
+            <p className="error" role="alert">{error}</p>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                setError("");
+                setBootAttempt((attempt) => attempt + 1);
+              }}
+            >
+              Try again
+            </button>
+          </>
+        ) : (
+          <p role="status">Loading Penny…</p>
+        )}
+      </main>
+    );
 
   // Tapping a row: receipts open their detail view, plain expenses the sheet.
   const openRow = (x) =>
@@ -158,8 +202,16 @@ export default function App() {
         );
   const changed = () => {
     setVersion((v) => v + 1);
-    listPresets().then(setPresets).catch(() => {});
-    rescheduleNotifications();
+    listPresets()
+      .then(setPresets)
+      .catch((error) => {
+        console.error("Failed to refresh presets:", error);
+        showToast(error.message || "Could not refresh presets.");
+      });
+    rescheduleNotifications().catch((error) => {
+      console.error("Failed to refresh reminders:", error);
+      showToast(error.message || "Could not refresh reminders.");
+    });
   };
   const saved = (msg, undo) => {
     setSheet(null);
@@ -220,11 +272,13 @@ export default function App() {
         </button>
       )}
 
-      <nav>
+      <nav aria-label="Primary navigation">
         {TABS.map(([id, icon, label]) => (
           <button
             key={id}
             className={tab === id ? "active" : ""}
+            type="button"
+            aria-current={tab === id ? "page" : undefined}
             onClick={() => {
               if (tab !== id) tap();
               setTab(id);
@@ -245,9 +299,20 @@ export default function App() {
             <button
               type="button"
               onClick={async () => {
-                await toast.action();
-                setToast(null);
-                changed();
+                const undo = toast.action;
+                if (!undo) return;
+                setToast((current) =>
+                  current?.id === toast.id
+                    ? { ...current, message: "Undoing…", action: null }
+                    : current,
+                );
+                try {
+                  await undo();
+                  changed();
+                  showToast("Deletion undone.");
+                } catch (error) {
+                  showToast(`Undo failed: ${error.message || "Could not restore the item."}`);
+                }
               }}
             >
               Undo
@@ -259,6 +324,7 @@ export default function App() {
       {sheet?.type === "pick" && (
         <AddChooser
           presets={presets}
+          cats={cats}
           onClose={() => setSheet(null)}
           onPick={(kind, preset) =>
             setSheet(

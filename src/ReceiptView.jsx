@@ -1,33 +1,59 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getReceipt } from "./db";
 import { formatAmount, formatQuantity, formatDate } from "./money";
 import { categoryTotals } from "./receipt";
 import { CATEGORY_STYLE } from "./config";
 import { CategoryIcon } from "./components";
 import { useCountUp } from "./useCountUp";
+import { useModalFocus } from "./useModalFocus";
 
 // Read-only view of a saved receipt. Editing happens in ReceiptEditor.
 export default function ReceiptView({ id, onClose, onEdit }) {
-  const [r, setR] = useState(undefined); // undefined = loading, null = missing
+  const [retry, setRetry] = useState(0);
+  const [loadResult, setLoadResult] = useState(null);
+  const requestKey = `${id}:${retry}`;
+  const currentResult =
+    loadResult?.requestKey === requestKey ? loadResult : null;
+  const loadState = currentResult?.state ?? "loading";
+  const loadError = currentResult?.error ?? "";
+  const r = currentResult?.receipt ?? null;
   const [closing, setClosing] = useState(false);
+  const dialogRef = useRef(null);
   const total = useCountUp(r?.amountMinor ?? 0);
 
   useEffect(() => {
     let cancelled = false;
     getReceipt(id)
-      .then((x) => !cancelled && setR(x))
-      .catch(() => !cancelled && setR(null));
+      .then((x) => {
+        if (cancelled) return;
+        setLoadResult({
+          requestKey,
+          state: x ? "loaded" : "missing",
+          receipt: x,
+        });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error("Failed to load receipt:", error);
+        setLoadResult({
+          requestKey,
+          state: "error",
+          error: error.message || "Could not load this receipt.",
+        });
+      });
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, requestKey]);
 
-  const dismiss = (after) => {
+  const dismiss = useCallback((after) => {
     setClosing(true);
     setTimeout(after, 200);
-  };
+  }, []);
+  const requestClose = useCallback(() => dismiss(onClose), [dismiss, onClose]);
+  useModalFocus(dialogRef, requestClose);
 
-  const groups = r
+  const groups = loadState === "loaded" && r
     ? categoryTotals(r.items).map((g) => ({
         ...g,
         name: r.items.find((i) => i.categoryId === g.categoryId).category,
@@ -37,14 +63,17 @@ export default function ReceiptView({ id, onClose, onEdit }) {
   return (
     <div
       className={`screen ${closing ? "closing" : ""}`}
+      ref={dialogRef}
       role="dialog"
+      aria-modal="true"
       aria-label="Receipt"
+      tabIndex={-1}
     >
       <div className="screen-bar">
         <button
           className="icon-btn"
           aria-label="Close"
-          onClick={() => dismiss(onClose)}
+          onClick={requestClose}
         >
           ✕
         </button>
@@ -53,14 +82,26 @@ export default function ReceiptView({ id, onClose, onEdit }) {
       </div>
 
       <div className="screen-body">
-        {r === undefined && <p className="muted">Loading…</p>}
-        {r === null && (
+        {loadState === "loading" && <p className="muted" role="status">Loading receipt…</p>}
+        {loadState === "missing" && (
           <p className="error" role="alert">
-            This receipt could not be loaded.
+            This receipt no longer exists.
           </p>
         )}
+        {loadState === "error" && (
+          <>
+            <p className="error" role="alert">{loadError}</p>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              Retry
+            </button>
+          </>
+        )}
 
-        {r && (
+        {loadState === "loaded" && r && (
           <>
             <section className="hero">
               <span className="hero-label">{r.title}</span>
@@ -130,7 +171,7 @@ export default function ReceiptView({ id, onClose, onEdit }) {
         )}
       </div>
 
-      {r && (
+      {loadState === "loaded" && r && (
         <div className="screen-foot">
           <button className="btn primary" onClick={() => onEdit(r.id)}>
             Edit receipt

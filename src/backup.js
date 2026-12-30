@@ -7,6 +7,7 @@ import { BackupFolder } from "./backup-folder";
 const PRIVATE_BACKUP_DIRECTORY = "backups";
 const DAILY_PREFIX = "penny-daily-";
 const WEEKLY_PREFIX = "penny-weekly-";
+const SAFETY_PREFIX = "penny-safety-";
 const DAILY_BACKUP_LIMIT = 7;
 const WEEKLY_BACKUP_LIMIT = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -110,11 +111,15 @@ export function parseBackupPreview(data) {
   const expenses = data.expenses.length;
   const receipts = data.expenses.filter((x) => x.kind === "receipt").length;
   const income = Array.isArray(data.income) ? data.income.length : 0;
+  const presets = Array.isArray(data.presets) ? data.presets.length : 0;
+  const recurring = Array.isArray(data.recurring) ? data.recurring.length : 0;
   return {
     exportedAt: data.exportedAt ?? null,
     expenses,
     receipts,
     income,
+    presets,
+    recurring,
   };
 }
 
@@ -140,6 +145,41 @@ async function safetyCopy() {
     recursive: true,
   });
   return path;
+}
+
+export async function getSafetyBackups() {
+  await Filesystem.mkdir({
+    path: PRIVATE_BACKUP_DIRECTORY,
+    directory: Directory.Data,
+    recursive: true,
+  });
+  const { files } = await Filesystem.readdir({
+    path: PRIVATE_BACKUP_DIRECTORY,
+    directory: Directory.Data,
+  });
+  return files
+    .map((file) => typeof file === "string" ? file : file.name)
+    .filter((name) => name?.startsWith(SAFETY_PREFIX) && name.endsWith(".json"))
+    .sort()
+    .reverse();
+}
+
+export async function restoreSafetyBackup(name) {
+  if (!(await getSafetyBackups()).includes(name))
+    throw new Error("The pre-restore backup is no longer available.");
+  const result = await Filesystem.readFile({
+    path: `${PRIVATE_BACKUP_DIRECTORY}/${name}`,
+    directory: Directory.Data,
+    encoding: Encoding.UTF8,
+  });
+  let data;
+  try {
+    data = JSON.parse(result.data);
+  } catch (error) {
+    throw new Error("The pre-restore backup is not valid JSON.", { cause: error });
+  }
+  parseBackupPreview(data);
+  return restoreFromFile(data);
 }
 
 export async function restoreFromFile(fileOrData) {

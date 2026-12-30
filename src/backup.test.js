@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   writeFile: vi.fn(),
+  readFile: vi.fn(),
+  mkdir: vi.fn(),
   readdir: vi.fn(),
   deleteFile: vi.fn(),
   share: vi.fn(),
@@ -19,6 +21,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@capacitor/filesystem", () => ({
   Filesystem: {
     writeFile: mocks.writeFile,
+    readFile: mocks.readFile,
+    mkdir: mocks.mkdir,
     readdir: mocks.readdir,
     deleteFile: mocks.deleteFile,
   },
@@ -51,7 +55,13 @@ vi.mock("./backup-folder", () => ({
   },
 }));
 
-import { runAutoBackup, saveBackupToDevice } from "./backup";
+import {
+  getSafetyBackups,
+  parseBackupPreview,
+  restoreSafetyBackup,
+  runAutoBackup,
+  saveBackupToDevice,
+} from "./backup";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -76,6 +86,8 @@ describe("backup schedules", () => {
       metadata[key] = value;
     });
     mocks.writeFile.mockResolvedValue({ uri: "file:///private/backup.json" });
+    mocks.readFile.mockResolvedValue({ data: "{}" });
+    mocks.mkdir.mockResolvedValue(undefined);
     mocks.readdir.mockResolvedValue({ files: [] });
     mocks.getDocumentsFolder.mockResolvedValue({
       configured: true,
@@ -199,5 +211,82 @@ describe("backup schedules", () => {
       "Allow access to /storage/emulated/0/Penny to save backups.",
     );
     expect(mocks.writeBackup).not.toHaveBeenCalled();
+  });
+
+  it("previews every data type restored by current and legacy backups", () => {
+    expect(parseBackupPreview({
+      app: "penny",
+      expenses: [{ kind: "receipt" }, {}],
+      income: [{}],
+      presets: [{}, {}],
+      recurring: [{}],
+    })).toMatchObject({
+      expenses: 2,
+      receipts: 1,
+      income: 1,
+      presets: 2,
+      recurring: 1,
+    });
+    expect(parseBackupPreview({ app: "penny", expenses: [] })).toMatchObject({
+      income: 0,
+      presets: 0,
+      recurring: 0,
+    });
+  });
+
+  it("lists the newest private pre-restore backup first", async () => {
+    mocks.readdir.mockResolvedValue({
+      files: [
+        "penny-safety-2026-01-01-010101001.json",
+        "penny-daily-2026-01-02-010101001.json",
+        "penny-safety-2026-01-03-010101001.json",
+      ],
+    });
+
+    await expect(getSafetyBackups()).resolves.toEqual([
+      "penny-safety-2026-01-03-010101001.json",
+      "penny-safety-2026-01-01-010101001.json",
+    ]);
+  });
+
+  it("restores only a listed safety backup and keeps a copy of current data", async () => {
+    const safety = {
+      app: "penny",
+      version: 6,
+      expenses: [],
+      income: [],
+      presets: [],
+      recurring: [],
+    };
+    mocks.readdir.mockResolvedValue({
+      files: ["penny-safety-2026-01-03-010101001.json"],
+    });
+    mocks.readFile.mockResolvedValue({ data: JSON.stringify(safety) });
+    mocks.importAll.mockResolvedValue(0);
+
+    await restoreSafetyBackup("penny-safety-2026-01-03-010101001.json");
+
+    expect(mocks.readFile).toHaveBeenCalledWith({
+      path: "backups/penny-safety-2026-01-03-010101001.json",
+      directory: "DATA",
+      encoding: "utf8",
+    });
+    expect(mocks.writeFile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: expect.stringMatching(/^backups\/penny-safety-.*\.json$/),
+        directory: "DATA",
+      }),
+    );
+    expect(mocks.importAll).toHaveBeenCalledWith(safety);
+  });
+
+  it("does not restore a safety backup that is not in private storage", async () => {
+    mocks.readdir.mockResolvedValue({ files: [] });
+
+    await expect(restoreSafetyBackup("../penny-backup.json")).rejects.toThrow(
+      "The pre-restore backup is no longer available.",
+    );
+    expect(mocks.readFile).not.toHaveBeenCalled();
+    expect(mocks.importAll).not.toHaveBeenCalled();
   });
 });

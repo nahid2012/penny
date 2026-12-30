@@ -85,6 +85,8 @@ before relying on a backup or handling sensitive records.
   database migrations.
 - [Data and backups](docs/data-and-backups.md) — local data, backup format, and
   restore behavior.
+- [UI and usability improvements](docs/ui-ux-improvements.md) — safety,
+  interaction, accessibility, and responsive UI changes.
 - [Development](docs/development.md) — setup, scripts, tests, and contribution
   workflow.
 - [Release checklist](docs/release.md) — versioning, Android signing, and

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { addIncome, updateIncome, deleteIncome, listDescriptions } from "./db";
-import { parseAmount, todayLocal } from "./money";
+import { formatAmount, parseAmount, todayLocal } from "./money";
 import { CURRENCY, INCOME_SOURCES } from "./config";
 import { success, warn } from "./haptics";
+import { useModalFocus } from "./useModalFocus";
 
 export default function IncomeSheet({
   income,
@@ -36,12 +37,28 @@ export default function IncomeSheet({
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const [suggestionsError, setSuggestionsError] = useState("");
+  const dialogRef = useRef(null);
+  const amountRef = useRef(null);
+  const [amountInvalid, setAmountInvalid] = useState(false);
+  const set = (k) => (e) => {
+    setF((current) => ({ ...current, [k]: e.target.value }));
+    if (k === "amount") {
+      setAmountInvalid(false);
+      setError("");
+    }
+  };
 
   useEffect(() => {
     listDescriptions()
-      .then(setSuggestions)
-      .catch(() => setSuggestions([]));
+      .then((items) => {
+        setSuggestions(items);
+        setSuggestionsError("");
+      })
+      .catch((error) => {
+        console.error("Failed to load income descriptions:", error);
+        setSuggestionsError("Saved descriptions are unavailable.");
+      });
   }, []);
 
   const dismiss = useCallback((after) => {
@@ -70,6 +87,7 @@ export default function IncomeSheet({
     () => onRegisterBackHandler?.(requestClose),
     [onRegisterBackHandler, requestClose],
   );
+  useModalFocus(dialogRef, requestClose);
 
   async function save(e) {
     e.preventDefault();
@@ -77,8 +95,12 @@ export default function IncomeSheet({
     const amountMinor = parseAmount(f.amount);
     if (amountMinor === null) {
       warn();
+      setAmountInvalid(true);
+      requestAnimationFrame(() => amountRef.current?.focus());
       return setError("Enter a valid amount, e.g. 250 or 99.50");
     }
+    setAmountInvalid(false);
+    setError("");
     setSaving(true);
     const payload = {
       description: f.description,
@@ -101,7 +123,14 @@ export default function IncomeSheet({
   }
 
   async function remove() {
+    if (
+      !window.confirm(
+        `Delete “${income.description}” (${formatAmount(income.amountMinor)})? An Undo option will appear after deletion.`,
+      )
+    )
+      return;
     const deleted = { ...income };
+    setSaving(true);
     try {
       await deleteIncome(income.id);
       success();
@@ -119,6 +148,7 @@ export default function IncomeSheet({
     } catch (err) {
       warn();
       setError(err.message);
+      setSaving(false);
     }
   }
 
@@ -129,23 +159,34 @@ export default function IncomeSheet({
     >
       <form
         className="sheet"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={income ? "Edit income" : "New income"}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onSubmit={save}
       >
         <div className="sheet-handle" />
         <h2>{income ? "Edit income" : "New income"}</h2>
         <label className="amount-field">
+          <span className="sr-only">Amount</span>
           <span>{CURRENCY.symbol}</span>
           <input
+            ref={amountRef}
             autoFocus
             inputMode="decimal"
+            aria-invalid={amountInvalid}
+            aria-describedby={amountInvalid ? "income-amount-error" : undefined}
             placeholder="0.00"
             value={f.amount}
             onChange={set("amount")}
           />
+          {amountInvalid && (
+            <span className="field-error" id="income-amount-error">
+              Enter a valid amount, e.g. 250 or 99.50
+            </span>
+          )}
         </label>
         <label>
           Description
@@ -160,6 +201,9 @@ export default function IncomeSheet({
               <option key={description} value={description} />
             ))}
           </datalist>
+          {suggestionsError && (
+            <span className="muted" role="status">{suggestionsError}</span>
+          )}
         </label>
         <div className="two">
           <label>
@@ -187,11 +231,16 @@ export default function IncomeSheet({
           </p>
         )}
         <button className="btn primary" type="submit" disabled={saving}>
-          {income ? "Save changes" : "Add income"}
+          {saving ? "Saving…" : income ? "Save changes" : "Add income"}
         </button>
         {income && (
-          <button className="btn danger" type="button" onClick={remove}>
-            Delete
+          <button
+            className="btn danger"
+            type="button"
+            onClick={remove}
+            disabled={saving}
+          >
+            {saving ? "Deleting…" : "Delete"}
           </button>
         )}
         <button className="btn ghost" type="button" onClick={requestClose}>

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { addExpense, updateExpense, deleteExpense, listDescriptions } from "./db";
-import { parseAmount, todayLocal, lineTotal } from "./money";
+import { formatAmount, parseAmount, todayLocal, lineTotal } from "./money";
 import { CURRENCY } from "./config";
 import { success, warn } from "./haptics";
+import { useModalFocus } from "./useModalFocus";
 
 export default function ExpenseSheet({
   cats,
@@ -39,14 +40,30 @@ export default function ExpenseSheet({
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const [closing, setClosing] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
+  const [suggestionsError, setSuggestionsError] = useState("");
+  const dialogRef = useRef(null);
+  const amountRef = useRef(null);
+  const [amountInvalid, setAmountInvalid] = useState(false);
+  const set = (k) => (e) => {
+    setF((current) => ({ ...current, [k]: e.target.value }));
+    if (k === "amount") {
+      setAmountInvalid(false);
+      setError("");
+    }
+  };
 
   useEffect(() => {
     listDescriptions()
-      .then(setSuggestions)
-      .catch(() => setSuggestions([]));
+      .then((items) => {
+        setSuggestions(items);
+        setSuggestionsError("");
+      })
+      .catch((error) => {
+        console.error("Failed to load expense descriptions:", error);
+        setSuggestionsError("Saved descriptions are unavailable.");
+      });
   }, []);
 
   const dismiss = useCallback((after) => {
@@ -80,6 +97,7 @@ export default function ExpenseSheet({
     () => onRegisterBackHandler?.(requestClose),
     [onRegisterBackHandler, requestClose],
   );
+  useModalFocus(dialogRef, requestClose);
 
   async function save(e) {
     e.preventDefault();
@@ -87,8 +105,12 @@ export default function ExpenseSheet({
     const amountMinor = parseAmount(f.amount);
     if (amountMinor === null) {
       warn();
+      setAmountInvalid(true);
+      requestAnimationFrame(() => amountRef.current?.focus());
       return setError("Enter a valid amount, e.g. 250 or 99.50");
     }
+    setAmountInvalid(false);
+    setError("");
     setSaving(true);
     const payload = {
       description: f.description,
@@ -110,7 +132,14 @@ export default function ExpenseSheet({
   }
 
   async function remove() {
+    if (
+      !window.confirm(
+        `Delete “${expense.description}” (${formatAmount(expense.amountMinor)})? An Undo option will appear after deletion.`,
+      )
+    )
+      return;
     const deleted = { ...expense };
+    setSaving(true);
     try {
       await deleteExpense(expense.id);
       success();
@@ -127,6 +156,7 @@ export default function ExpenseSheet({
     } catch (err) {
       warn();
       setError(err.message);
+      setSaving(false);
     }
   }
 
@@ -137,9 +167,11 @@ export default function ExpenseSheet({
     >
       <form
         className="sheet"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={expense ? "Edit expense" : "New expense"}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onSubmit={save}
       >
@@ -147,14 +179,23 @@ export default function ExpenseSheet({
         <h2>{expense ? "Edit expense" : "New expense"}</h2>
 
         <label className="amount-field">
+          <span className="sr-only">Amount</span>
           <span>{CURRENCY.symbol}</span>
           <input
+            ref={amountRef}
             autoFocus
             inputMode="decimal"
+            aria-invalid={amountInvalid}
+            aria-describedby={amountInvalid ? "expense-amount-error" : undefined}
             placeholder="0.00"
             value={f.amount}
             onChange={set("amount")}
           />
+          {amountInvalid && (
+            <span className="field-error" id="expense-amount-error">
+              Enter a valid amount, e.g. 250 or 99.50
+            </span>
+          )}
         </label>
         <label>
           Description
@@ -169,6 +210,9 @@ export default function ExpenseSheet({
               <option key={description} value={description} />
             ))}
           </datalist>
+          {suggestionsError && (
+            <span className="muted" role="status">{suggestionsError}</span>
+          )}
         </label>
         <div className="two">
           <label>
@@ -193,11 +237,16 @@ export default function ExpenseSheet({
           </p>
         )}
         <button className="btn primary" type="submit" disabled={saving}>
-          {expense ? "Save changes" : "Add expense"}
+          {saving ? "Saving…" : expense ? "Save changes" : "Add expense"}
         </button>
         {expense && (
-          <button className="btn danger" type="button" onClick={remove}>
-            Delete
+          <button
+            className="btn danger"
+            type="button"
+            onClick={remove}
+            disabled={saving}
+          >
+            {saving ? "Deleting…" : "Delete"}
           </button>
         )}
         <button className="btn ghost" type="button" onClick={requestClose}>

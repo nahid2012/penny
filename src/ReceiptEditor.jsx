@@ -12,6 +12,8 @@ import { evaluateReceipt, newItem } from "./receipt";
 import { useCountUp } from "./useCountUp";
 import { CATEGORY_STYLE, CURRENCY } from "./config";
 import { success, warn, tap } from "./haptics";
+import { useModalFocus } from "./useModalFocus";
+import { PresetChip } from "./components";
 
 // Compare drafts without the React-only `key`, to know if anything changed.
 const snapshot = (d) =>
@@ -53,13 +55,20 @@ export default function ReceiptEditor({
     const d = blank(cats);
     return { draft: d, base: snapshot(d) };
   });
-  const [loadError, setLoadError] = useState("");
+  const [loadRetry, setLoadRetry] = useState(0);
+  const [loadResult, setLoadResult] = useState(null);
+  const requestKey = `${id}:${loadRetry}`;
+  const currentLoadResult =
+    loadResult?.requestKey === requestKey ? loadResult : null;
+  const loadError = currentLoadResult?.error ?? "";
+  const loadMissing = currentLoadResult?.missing ?? false;
   const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
   const [focusKey, setFocusKey] = useState(null);
   const bodyRef = useRef(null);
+  const dialogRef = useRef(null);
 
   const draft = state?.draft;
   const ev = draft ? evaluateReceipt(draft) : null;
@@ -71,20 +80,31 @@ export default function ReceiptEditor({
     getReceipt(id)
       .then((r) => {
         if (cancelled) return;
-        if (!r) return setLoadError("This receipt no longer exists.");
+        if (!r) {
+          setLoadResult({ requestKey, missing: true });
+          return;
+        }
         const d = toDraft(r);
         setState({ draft: d, base: snapshot(d) });
+        setLoadResult({ requestKey });
       })
-      .catch((e) => !cancelled && setLoadError(e.message));
+      .catch((e) => {
+        if (cancelled) return;
+        console.error("Failed to load receipt for editing:", e);
+        setLoadResult({
+          requestKey,
+          error: e.message || "Could not load this receipt.",
+        });
+      });
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, requestKey]);
 
-  const dismiss = (after) => {
+  const dismiss = useCallback((after) => {
     setClosing(true);
     setTimeout(after, 200);
-  };
+  }, []);
 
   const update = (fn) => setState((s) => ({ ...s, draft: fn(s.draft) }));
   const setField = (k) => (e) => update((d) => ({ ...d, [k]: e.target.value }));
@@ -148,12 +168,13 @@ export default function ReceiptEditor({
     )
       return;
     dismiss(onClose);
-  }, [dirty, onClose]);
+  }, [dirty, dismiss, onClose]);
 
   useEffect(
     () => onRegisterBackHandler?.(requestClose),
     [onRegisterBackHandler, requestClose],
   );
+  useModalFocus(dialogRef, requestClose);
 
   async function save() {
     setShowErrors(true);
@@ -161,12 +182,14 @@ export default function ReceiptEditor({
     if (!ev.ok) {
       warn();
       setError("Fix the highlighted fields to save.");
-      requestAnimationFrame(() =>
-        bodyRef.current?.querySelector(".bad")?.scrollIntoView({
+      requestAnimationFrame(() => {
+        const firstInvalid = bodyRef.current?.querySelector(".bad");
+        firstInvalid?.scrollIntoView({
           block: "center",
           behavior: "smooth",
-        }),
-      );
+        });
+        firstInvalid?.focus();
+      });
       return;
     }
     setSaving(true);
@@ -183,16 +206,37 @@ export default function ReceiptEditor({
   }
 
   async function remove() {
-    const deleted = ev.value;
+    if (
+      !window.confirm(
+        `Delete receipt “${draft.title}”? An Undo option will appear after deletion.`,
+      )
+    )
+      return;
+    setSaving(true);
     try {
+      const deleted = await getReceipt(id);
+      if (!deleted) throw new Error("This receipt no longer exists.");
       await deleteExpense(id);
       success();
       dismiss(() =>
-        onSaved("Receipt deleted", () => deleted && addReceipt(deleted)),
+        onSaved("Receipt deleted", () =>
+          addReceipt({
+            title: deleted.title,
+            date: deleted.date,
+            notes: deleted.notes,
+            items: deleted.items.map((item) => ({
+              name: item.name,
+              categoryId: item.categoryId,
+              unitPriceMinor: item.unitPriceMinor,
+              quantityMilli: item.quantityMilli,
+            })),
+          }),
+        ),
       );
     } catch (err) {
       warn();
       setError(err.message);
+      setSaving(false);
     }
   }
 
@@ -201,7 +245,14 @@ export default function ReceiptEditor({
 
   if (!draft) {
     return (
-      <div className={cls} role="dialog" aria-label={title}>
+      <div
+        className={cls}
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+      >
         <div className="screen-bar">
           <button
             className="icon-btn"
@@ -215,24 +266,44 @@ export default function ReceiptEditor({
         </div>
         <div className="screen-body">
           {loadError ? (
-            <p className="error" role="alert">
-              {loadError}
-            </p>
+            <>
+              <p className="error" role="alert">{loadError}</p>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setLoadRetry((value) => value + 1)}
+              >
+                Retry
+              </button>
+            </>
+          ) : loadMissing ? (
+            <p className="error" role="alert">This receipt no longer exists.</p>
           ) : (
-            <p className="muted">Loading…</p>
+            <p className="muted" role="status">Loading receipt…</p>
           )}
         </div>
       </div>
     );
   }
 
-  const fieldErr = (msg) =>
-    showErrors && msg && <p className="field-error">{msg}</p>;
+  const fieldErr = (msg, id) =>
+    showErrors && msg && (
+      <p className="field-error" id={id}>
+        {msg}
+      </p>
+    );
   const bad = (msg) => (showErrors && msg ? "bad" : "");
   const count = draft.items.length;
 
   return (
-    <div className={cls} role="dialog" aria-label={title}>
+    <div
+      className={cls}
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      tabIndex={-1}
+    >
       <div className="screen-bar">
         <button className="icon-btn" aria-label="Close" onClick={requestClose}>
           ✕
@@ -248,21 +319,29 @@ export default function ReceiptEditor({
             <input
               autoFocus={!id}
               className={bad(ev.errors.title)}
+              aria-invalid={Boolean(showErrors && ev.errors.title)}
+              aria-describedby={
+                showErrors && ev.errors.title ? "receipt-title-error" : undefined
+              }
               value={draft.title}
               onChange={setField("title")}
               placeholder="Bazar, Shwapno, pharmacy…"
             />
-            {fieldErr(ev.errors.title)}
+            {fieldErr(ev.errors.title, "receipt-title-error")}
           </label>
           <label>
             Date
             <input
               type="date"
               className={bad(ev.errors.date)}
+              aria-invalid={Boolean(showErrors && ev.errors.date)}
+              aria-describedby={
+                showErrors && ev.errors.date ? "receipt-date-error" : undefined
+              }
               value={draft.date}
               onChange={setField("date")}
             />
-            {fieldErr(ev.errors.date)}
+            {fieldErr(ev.errors.date, "receipt-date-error")}
           </label>
           <label>
             Notes (optional)
@@ -300,6 +379,12 @@ export default function ReceiptEditor({
                 <input
                   autoFocus={it.key === focusKey}
                   className={bad(row.errors.name)}
+                  aria-invalid={Boolean(showErrors && row.errors.name)}
+                  aria-describedby={
+                    showErrors && row.errors.name
+                      ? `receipt-item-name-error-${i}`
+                      : undefined
+                  }
                   value={it.name}
                   onChange={(e) => setItem(it.key, { name: e.target.value })}
                   placeholder={`Item ${i + 1}, e.g. Rice 5 kg`}
@@ -315,7 +400,7 @@ export default function ReceiptEditor({
                   ✕
                 </button>
               </div>
-              {fieldErr(row.errors.name)}
+              {fieldErr(row.errors.name, `receipt-item-name-error-${i}`)}
 
               <div className="item-grid">
                 <label className="span2">
@@ -338,18 +423,24 @@ export default function ReceiptEditor({
                   <input
                     inputMode="decimal"
                     className={bad(row.errors.price)}
+                    aria-invalid={Boolean(showErrors && row.errors.price)}
+                    aria-describedby={
+                      showErrors && row.errors.price
+                        ? `receipt-item-price-error-${i}`
+                        : undefined
+                    }
                     value={it.price}
                     onChange={(e) => setItem(it.key, { price: e.target.value })}
                     placeholder="0.00"
                   />
-                  {fieldErr(row.errors.price)}
+                  {fieldErr(row.errors.price, `receipt-item-price-error-${i}`)}
                 </label>
                 <div className="field">
                   Quantity
                   <div className="stepper">
                     <button
                       type="button"
-                      aria-label="Decrease quantity"
+                      aria-label={`Decrease quantity for item ${i + 1}`}
                       onClick={() => bump(it, -1)}
                     >
                       −
@@ -357,19 +448,25 @@ export default function ReceiptEditor({
                     <input
                       inputMode="decimal"
                       className={bad(row.errors.qty)}
+                      aria-invalid={Boolean(showErrors && row.errors.qty)}
+                      aria-describedby={
+                        showErrors && row.errors.qty
+                          ? `receipt-item-quantity-error-${i}`
+                          : undefined
+                      }
                       value={it.qty}
                       onChange={(e) => setItem(it.key, { qty: e.target.value })}
-                      aria-label="Quantity"
+                      aria-label={`Quantity for item ${i + 1}`}
                     />
                     <button
                       type="button"
-                      aria-label="Increase quantity"
+                      aria-label={`Increase quantity for item ${i + 1}`}
                       onClick={() => bump(it, 1)}
                     >
                       +
                     </button>
                   </div>
-                  {fieldErr(row.errors.qty)}
+                  {fieldErr(row.errors.qty, `receipt-item-quantity-error-${i}`)}
                 </div>
               </div>
 
@@ -390,16 +487,15 @@ export default function ReceiptEditor({
         })}
 
         {presets.length > 0 && (
-          <div className="preset-chips" aria-label="Receipt presets">
+          <div className="preset-chips" role="group" aria-label="Receipt presets">
             {presets.map((preset) => (
-              <button
+              <PresetChip
                 key={preset.id}
-                type="button"
-                className="preset-chip"
+                preset={preset}
+                cats={cats}
+                receipt
                 onClick={() => applyPreset(preset)}
-              >
-                {preset.label}
-              </button>
+              />
             ))}
           </div>
         )}
@@ -408,8 +504,13 @@ export default function ReceiptEditor({
         </button>
 
         {id && (
-          <button type="button" className="btn danger" onClick={remove}>
-            Delete receipt
+          <button
+            type="button"
+            className="btn danger"
+            onClick={remove}
+            disabled={saving}
+          >
+            {saving ? "Deleting…" : "Delete receipt"}
           </button>
         )}
       </div>
@@ -427,7 +528,7 @@ export default function ReceiptEditor({
           <strong>{formatAmount(animatedTotal)}</strong>
         </div>
         <button className="btn primary" onClick={save} disabled={saving}>
-          {id ? "Save changes" : "Save receipt"}
+          {saving ? "Saving…" : id ? "Save changes" : "Save receipt"}
         </button>
       </div>
     </div>

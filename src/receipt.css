@@ -43,7 +43,7 @@
 
 .screen-bar {
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 48px 1fr 48px;
   align-items: center;
   gap: 8px;
   padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
@@ -56,8 +56,8 @@
 }
 
 .icon-btn {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 12px;
   border: 0;
   background: var(--card);
@@ -133,7 +133,7 @@ textarea {
 
 .field-error {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--danger);
 }
 
@@ -202,7 +202,7 @@ textarea {
 }
 
 .stepper button {
-  min-height: 44px;
+  min-height: 48px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--bg);

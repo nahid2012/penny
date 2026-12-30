@@ -1,4 +1,9 @@
-import { formatAmount, formatDate } from "./money";
+import {
+  formatAmount,
+  formatDate,
+  formatQuantity,
+  lineTotal,
+} from "./money";
 import { CATEGORY_STYLE } from "./config";
 import { tap } from "./haptics";
 
@@ -101,5 +106,32 @@ export function Empty({ title, hint }) {
       <strong>{title}</strong>
       <p>{hint}</p>
     </div>
+  );
+}
+
+export function PresetChip({ preset, cats, onClick, receipt = false }) {
+  const category =
+    cats.find((item) => item.id === preset.categoryId)?.name ?? "Other";
+  const quantity = formatQuantity(preset.quantityMilli);
+  const total =
+    preset.unitPriceMinor == null
+      ? null
+      : lineTotal(preset.unitPriceMinor, preset.quantityMilli);
+  const detail = receipt
+    ? `${category} · ${preset.unitPriceMinor == null
+        ? `Quantity ${quantity}`
+        : `${formatAmount(preset.unitPriceMinor)} each × ${quantity}`}`
+    : `${category}${total == null ? "" : ` · Total ${formatAmount(total)}`}`;
+
+  return (
+    <button
+      type="button"
+      className="preset-chip"
+      aria-label={`${preset.label}, ${detail}`}
+      onClick={onClick}
+    >
+      <span>{preset.label}</span>
+      <small>{detail}</small>
+    </button>
   );
 }
