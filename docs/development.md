@@ -42,12 +42,13 @@ behavior on Android as well.
 
 | Path | Responsibility |
 | --- | --- |
-| `src/App.jsx` | App shell, navigation, database startup, and modal routing. |
-| `src/db.js` | SQLite initialization, migrations, recurring schedules, validation, queries, and backup import/export. |
-| `src/money.js` | Currency parsing/formatting, date helpers, and integer receipt arithmetic. |
-| `src/receipt.js` | Receipt draft validation and category aggregation. |
-| `src/backup.js` / `src/backup-folder.js` | Backup tiers and the JavaScript bridge to Android SAF. |
-| `src/*.test.js` | Unit and SQLite integration tests, including recurring payment and backup behavior. |
+| `src/main.jsx` / `src/app/App.jsx` | App entry point, shell, navigation, database startup, and modal routing. |
+| `src/features/` | Dashboard, History, Settings, transaction forms, and receipt screens. |
+| `src/data/db.js` | SQLite initialization, migrations, recurring schedules, validation, queries, and backup import/export. |
+| `src/shared/` | Reusable UI, currency/date helpers, configuration, and hooks. |
+| `src/domain/receipt.js` | Receipt draft validation and category aggregation. |
+| `src/services/` | Backup tiers, Android SAF bridge, and notification integrations. |
+| `src/**/*.test.js` | Unit and SQLite integration tests, including recurring payment and backup behavior. |
 | `android/` | Capacitor Android app, Gradle project, and the SAF `BackupFolderPlugin`. |
 | `capacitor.config.json` | Capacitor application ID, name, and web asset directory. |
 

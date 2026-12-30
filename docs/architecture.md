@@ -3,27 +3,29 @@
 ## Runtime and UI
 
 Penny is a React application built with Vite and packaged for Android with
-Capacitor. `src/main.jsx` mounts `src/App.jsx`; the app initializes the database
+Capacitor. `src/main.jsx` mounts `src/app/App.jsx`; the app initializes the database
 before rendering its Home, History, and Settings tabs. Expense and receipt
 forms are presented from the app shell. Android's back button closes the active
 form or view before exiting the app.
 
-The UI is split into focused components:
+The source is organized by responsibility:
 
-- `Dashboard.jsx` loads the selected month's summary and recent expenses.
-- `History.jsx` combines date, category, and text filters.
-- `ExpenseSheet.jsx` edits a single amount and category.
-- `ReceiptEditor.jsx` and `ReceiptView.jsx` create and display itemized
-  shopping receipts.
-- `Settings.jsx` exposes export and restore.
+- `src/app/` contains the app shell and top-level navigation.
+- `src/features/` contains the Dashboard, History, Settings, transaction, and
+  receipt screens.
+- `src/data/` contains the SQLite persistence boundary and database tests.
+- `src/domain/` contains receipt validation and aggregation logic.
+- `src/services/` contains backup and notification integrations.
+- `src/shared/` contains reusable UI, configuration, formatting, and hooks.
+- `src/styles/` contains global styles.
 
-`config.js` is the source of truth for the supported currency (BDT) and seeded
-categories. Haptic feedback is optional UI polish; it is not part of data
-storage.
+The app entry point remains `src/main.jsx`. `src/shared/config.js` is the source
+of truth for the supported currency (BDT) and seeded categories. Haptic
+feedback is optional UI polish; it is not part of data storage.
 
 ## Storage and migrations
 
-`src/db.js` is the persistence boundary. It opens the local SQLite database
+`src/data/db.js` is the persistence boundary. It opens the local SQLite database
 named `penny`, creates any missing built-in categories, and applies
 `MIGRATIONS` in sequence using SQLite's `PRAGMA user_version`.
 
@@ -57,7 +59,7 @@ version and the current export format is version 6; see
 
 ## Backup storage
 
-`src/backup.js` coordinates daily private backups, weekly public backups,
+`src/services/backup.js` coordinates daily private backups, weekly public backups,
 manual exports, restore safety copies, and retention. Daily files live in the
 app's private `Directory.Data` storage. Public files are managed by
 `BackupFolderPlugin.java` using Android's Storage Access Framework. The user
@@ -75,7 +77,7 @@ although public files do.
 
 Money is stored as integer minor units (one BDT = 100 minor units), not binary
 floating-point amounts. Input parsing, formatting, and receipt line arithmetic
-live in `src/money.js`. Receipt quantities are integer thousandths (for
+live in `src/shared/money.js`. Receipt quantities are integer thousandths (for
 example, `1.5` is stored as `1500`); line totals use integer arithmetic and
 round half-up to the nearest minor unit.
 

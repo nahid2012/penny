@@ -16,9 +16,9 @@ Decisions already made:
 
 ## 2. Rules
 
-1. Read `README.md`, `src/db.js`, `src/money.js` and the tests before changing anything.
+1. Read `README.md`, `src/data/db.js`, `src/shared/money.js` and the tests before changing anything.
 2. Do **one phase at a time**. After each, stop, report, and wait for the user to test on the phone.
-3. All SQL stays in `src/db.js`.
+3. All SQL stays in `src/data/db.js`.
 4. Migrations are append-only. Never edit an existing one. Each new one ends with `PRAGMA user_version = N;`.
 5. Money is integer minor units; quantities are integer thousandths. No floating-point storage.
 6. `expenses.amount_minor` is the only amount that counts as spending. A receipt is one `expenses` row, and category figures come from `expense_lines`. Never double count.
