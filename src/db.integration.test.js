@@ -149,6 +149,41 @@ describe("receipts", () => {
     expect(rentRows).toHaveLength(3);
   });
 
+  it("lists overdue recurring items and items due within the next seven days", async () => {
+    const items = [
+      ["Window overdue", "2026-10-09", true],
+      ["Window today", "2026-10-10", true],
+      ["Window day seven", "2026-10-17", true],
+      ["Window day eight", "2026-10-18", true],
+      ["Window inactive", "2026-10-11", false],
+    ];
+    for (const [title, nextDue, active] of items) {
+      await db.addRecurring({
+        kind: "expense",
+        title,
+        amountMinor: 10000,
+        categoryId: cats.Bills,
+        source: null,
+        mode: "auto",
+        frequency: "monthly",
+        anchorDate: nextDue,
+        nextDue,
+        remindDaysBefore: 0,
+        active,
+      });
+    }
+
+    const visible = (await db.listRecurringDue("2026-10-10"))
+      .filter((item) => item.title.startsWith("Window "))
+      .map((item) => item.title);
+
+    expect(visible).toEqual([
+      "Window overdue",
+      "Window today",
+      "Window day seven",
+    ]);
+  });
+
   it("records a fixed recurring payment early without shifting its schedule", async () => {
     await db.addRecurring({
       kind: "expense",

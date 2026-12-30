@@ -256,7 +256,7 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
 
       {(dueLoading || dueError || recurringError || recurringMessage || due.length > 0) && (
         <section className="card">
-          <h3>Due and upcoming</h3>
+          <h3>Overdue and due in the next 7 days</h3>
           {dueLoading && (
             <p className="muted" role="status">Loading recurring items…</p>
           )}

@@ -901,9 +901,8 @@ export async function catchUpRecurring(today = todayLocal()) {
   return catchUpPromise;
 }
 
-export async function listRecurringDue() {
-  const today = todayLocal();
-  const upcoming = addDays(today, 31);
+export async function listRecurringDue(today = todayLocal()) {
+  const upcoming = addDays(today, 7);
   return (
     await db.query(
       `SELECT r.id, r.kind, r.title,
