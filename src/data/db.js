@@ -1,7 +1,7 @@
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
-import { CURRENCY, CATEGORIES } from "./config";
-import { monthRange, isRealDate, lineTotal, MAX_AMOUNT_MINOR, addDays, todayLocal } from "./money";
-import { primaryCategoryId } from "./receipt";
+import { CURRENCY, CATEGORIES } from "../shared/config";
+import { monthRange, isRealDate, lineTotal, MAX_AMOUNT_MINOR, addDays, todayLocal } from "../shared/money";
+import { primaryCategoryId } from "../domain/receipt";
 
 const sqlite = new SQLiteConnection(CapacitorSQLite);
 let db;

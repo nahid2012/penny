@@ -6,7 +6,7 @@ import {
   postRecurringAsk,
   postRecurringEarly,
   skipRecurring,
-} from "./db";
+} from "../../data/db";
 import {
   formatAmount,
   monthRange,
@@ -14,11 +14,11 @@ import {
   monthLabel,
   todayLocal,
   parseAmount,
-} from "./money";
-import { TransactionRow, Empty, CategoryIcon } from "./components";
-import { useCountUp } from "./useCountUp";
-import { CATEGORY_STYLE, CURRENCY } from "./config";
-import { tap } from "./haptics";
+} from "../../shared/money";
+import { TransactionRow, Empty, CategoryIcon } from "../../shared/components";
+import { useCountUp } from "../../shared/useCountUp";
+import { CATEGORY_STYLE, CURRENCY } from "../../shared/config";
+import { tap } from "../../shared/haptics";
 
 export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
   const [month, setMonth] = useState(() => todayLocal().slice(0, 7));

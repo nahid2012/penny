@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { listTransactions } from "./db";
-import { formatAmount, addDays, formatDate } from "./money";
-import { TransactionRow, Empty } from "./components";
+import { listTransactions } from "../../data/db";
+import { formatAmount, addDays, formatDate } from "../../shared/money";
+import { TransactionRow, Empty } from "../../shared/components";
 import { summarizeTransactions } from "./history-summary";
 
 export default function History({

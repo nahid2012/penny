@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addExpense, updateExpense, deleteExpense, listDescriptions } from "./db";
-import { formatAmount, parseAmount, todayLocal, lineTotal } from "./money";
-import { CURRENCY } from "./config";
-import { success, warn } from "./haptics";
-import { useModalFocus } from "./useModalFocus";
+import { addExpense, updateExpense, deleteExpense, listDescriptions } from "../../data/db";
+import { formatAmount, parseAmount, todayLocal, lineTotal } from "../../shared/money";
+import { CURRENCY } from "../../shared/config";
+import { success, warn } from "../../shared/haptics";
+import { useModalFocus } from "../../shared/useModalFocus";
 
 export default function ExpenseSheet({
   cats,

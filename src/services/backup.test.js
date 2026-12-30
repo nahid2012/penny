@@ -34,14 +34,14 @@ vi.mock("@capacitor/share", () => ({
   Share: { share: mocks.share },
 }));
 
-vi.mock("./db", () => ({
+vi.mock("../data/db", () => ({
   exportAll: mocks.exportAll,
   importAll: mocks.importAll,
   getMeta: mocks.getMeta,
   setMeta: mocks.setMeta,
 }));
 
-vi.mock("./money", () => ({
+vi.mock("../shared/money", () => ({
   todayLocal: () => "2026-01-15",
 }));
 

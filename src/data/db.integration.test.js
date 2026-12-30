@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { todayLocal } from "../src/money.js";
+import { todayLocal } from "../shared/money.js";
 
 // Pre-existing v1 database (migration 1 applied + data) to prove the upgrade.
 globalThis.__seed = (raw) => {
@@ -21,7 +21,7 @@ globalThis.__seed = (raw) => {
   `);
 };
 
-const db = await import("../src/db.js");
+const db = await import("./db.js");
 const ym = "2026-10";
 const cats = {};
 

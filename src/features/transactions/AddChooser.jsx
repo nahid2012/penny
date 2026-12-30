@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { tap } from "./haptics";
-import { useModalFocus } from "./useModalFocus";
-import { PresetChip } from "./components";
+import { tap } from "../../shared/haptics";
+import { useModalFocus } from "../../shared/useModalFocus";
+import { PresetChip } from "../../shared/components";
 
 // The "+" button opens this: pick a quick expense or an itemised receipt.
 export default function AddChooser({ presets = [], cats = [], onPick, onClose }) {

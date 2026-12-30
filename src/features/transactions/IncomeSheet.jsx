@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addIncome, updateIncome, deleteIncome, listDescriptions } from "./db";
-import { formatAmount, parseAmount, todayLocal } from "./money";
-import { CURRENCY, INCOME_SOURCES } from "./config";
-import { success, warn } from "./haptics";
-import { useModalFocus } from "./useModalFocus";
+import { addIncome, updateIncome, deleteIncome, listDescriptions } from "../../data/db";
+import { formatAmount, parseAmount, todayLocal } from "../../shared/money";
+import { CURRENCY, INCOME_SOURCES } from "../../shared/config";
+import { success, warn } from "../../shared/haptics";
+import { useModalFocus } from "../../shared/useModalFocus";
 
 export default function IncomeSheet({
   income,

@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App as CapacitorApp } from "@capacitor/app";
-import { initDb, listCategories, listPresets, catchUpRecurring } from "./db";
-import Dashboard from "./Dashboard";
-import History from "./History";
-import Settings from "./Settings";
-import ExpenseSheet from "./ExpenseSheet";
-import AddChooser from "./AddChooser";
-import ReceiptEditor from "./ReceiptEditor";
-import ReceiptView from "./ReceiptView";
-import IncomeSheet from "./IncomeSheet";
-import "./styles.css";
-import "./receipt.css";
+import { initDb, listCategories, listPresets, catchUpRecurring } from "../data/db";
+import Dashboard from "../features/dashboard/Dashboard";
+import History from "../features/history/History";
+import Settings from "../features/settings/Settings";
+import ExpenseSheet from "../features/transactions/ExpenseSheet";
+import AddChooser from "../features/transactions/AddChooser";
+import ReceiptEditor from "../features/receipts/ReceiptEditor";
+import ReceiptView from "../features/receipts/ReceiptView";
+import IncomeSheet from "../features/transactions/IncomeSheet";
+import "../styles/app.css";
+import "../features/receipts/receipt.css";
 
-import { tap } from "./haptics";
-import { runAutoBackup, shareBackup } from "./backup";
-import { rescheduleNotifications } from "./notifications";
+import { tap } from "../shared/haptics";
+import { runAutoBackup, shareBackup } from "../services/backup";
+import { rescheduleNotifications } from "../services/notifications";
 
 export default function App() {
   const [ready, setReady] = useState(false);

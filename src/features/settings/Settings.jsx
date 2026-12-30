@@ -7,8 +7,8 @@ import {
   saveBackupToDevice,
   getBackupStatus,
   parseRestoreFile,
-} from "./backup";
-import { CURRENCY, INCOME_SOURCES } from "./config";
+} from "../../services/backup";
+import { CURRENCY, INCOME_SOURCES } from "../../shared/config";
 import {
   addPreset,
   updatePreset,
@@ -19,15 +19,15 @@ import {
   addRecurring,
   updateRecurring,
   deleteRecurring,
-} from "./db";
+} from "../../data/db";
 import {
   formatAmount,
   isRealDate,
   parseAmount,
   parseQuantity,
   todayLocal,
-} from "./money";
-import { remindersEnabled, enableReminders, disableReminders } from "./notifications";
+} from "../../shared/money";
+import { remindersEnabled, enableReminders, disableReminders } from "../../services/notifications";
 
 export default function Settings({ cats = [], presets = [], onChanged }) {
   const fileRef = useRef();

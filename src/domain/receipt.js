@@ -1,4 +1,4 @@
-import { parseAmount, parseQuantity, lineTotal, isRealDate } from "./money";
+import { parseAmount, parseQuantity, lineTotal, isRealDate } from "../shared/money";
 
 // Pure receipt logic: no React, no database. The editor uses it for live
 // totals and validation, db.js uses primaryCategoryId, tests cover it all.

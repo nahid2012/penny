@@ -1,5 +1,5 @@
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { getMeta, setMeta, listRecurring } from "./db";
+import { getMeta, setMeta, listRecurring } from "../data/db";
 
 export async function remindersEnabled() {
   return (await getMeta("remindersEnabled")) === "1";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addReceipt, updateReceipt, getReceipt, deleteExpense } from "./db";
+import { addReceipt, updateReceipt, getReceipt, deleteExpense } from "../../data/db";
 import {
   formatAmount,
   formatQuantity,
@@ -7,13 +7,13 @@ import {
   parseAmount,
   todayLocal,
   QTY_SCALE,
-} from "./money";
-import { evaluateReceipt, newItem } from "./receipt";
-import { useCountUp } from "./useCountUp";
-import { CATEGORY_STYLE, CURRENCY } from "./config";
-import { success, warn, tap } from "./haptics";
-import { useModalFocus } from "./useModalFocus";
-import { PresetChip } from "./components";
+} from "../../shared/money";
+import { evaluateReceipt, newItem } from "../../domain/receipt";
+import { useCountUp } from "../../shared/useCountUp";
+import { CATEGORY_STYLE, CURRENCY } from "../../shared/config";
+import { success, warn, tap } from "../../shared/haptics";
+import { useModalFocus } from "../../shared/useModalFocus";
+import { PresetChip } from "../../shared/components";
 
 // Compare drafts without the React-only `key`, to know if anything changed.
 const snapshot = (d) =>

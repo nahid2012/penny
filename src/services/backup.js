@@ -1,7 +1,7 @@
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import { exportAll, importAll, getMeta, setMeta } from "./db";
-import { todayLocal } from "./money";
+import { exportAll, importAll, getMeta, setMeta } from "../data/db";
+import { todayLocal } from "../shared/money";
 import { BackupFolder } from "./backup-folder";
 
 const PRIVATE_BACKUP_DIRECTORY = "backups";

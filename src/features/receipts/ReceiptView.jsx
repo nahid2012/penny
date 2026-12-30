@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getReceipt } from "./db";
-import { formatAmount, formatQuantity, formatDate } from "./money";
-import { categoryTotals } from "./receipt";
-import { CATEGORY_STYLE } from "./config";
-import { CategoryIcon } from "./components";
-import { useCountUp } from "./useCountUp";
-import { useModalFocus } from "./useModalFocus";
+import { getReceipt } from "../../data/db";
+import { formatAmount, formatQuantity, formatDate } from "../../shared/money";
+import { categoryTotals } from "../../domain/receipt";
+import { CATEGORY_STYLE } from "../../shared/config";
+import { CategoryIcon } from "../../shared/components";
+import { useCountUp } from "../../shared/useCountUp";
+import { useModalFocus } from "../../shared/useModalFocus";
 
 // Read-only view of a saved receipt. Editing happens in ReceiptEditor.
 export default function ReceiptView({ id, onClose, onEdit }) {
