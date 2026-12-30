@@ -4,8 +4,6 @@ import {
   restoreFromFile,
   saveBackupToDevice,
   getBackupStatus,
-  chooseBackupFolder,
-  runAutoBackup,
   parseRestoreFile,
 } from "./backup";
 import { CURRENCY, INCOME_SOURCES } from "./config";
@@ -28,7 +26,6 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [backupStatus, setBackupStatus] = useState(null);
-  const [backupFolder, setBackupFolder] = useState(null);
   const [remindSharedCopy, setRemindSharedCopy] = useState(true);
   const [presetRows, setPresetRows] = useState(presets);
   const [editingPresetId, setEditingPresetId] = useState(null);
@@ -64,10 +61,6 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
     getBackupStatus()
       .then((status) => {
         setBackupStatus(status);
-        setBackupFolder({
-          configured: status.backupFolderConfigured,
-          location: status.backupFolderConfigured ? "Documents/Penny" : null,
-        });
         setRemindSharedCopy(
           !status.lastShared ||
             Date.now() - new Date(status.lastShared).getTime() >
@@ -100,26 +93,11 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
   const saveToDevice = () =>
     run(async () => {
       const result = await saveBackupToDevice();
-      setMsg(`Saved ${result.count} expenses to Documents/Penny: ${result.path}`);
-    });
-
-  const chooseDocumentsFolder = () =>
-    run(async () => {
-      const selected = await chooseBackupFolder();
-      if (selected.cancelled) {
-        setMsg("Folder selection cancelled.");
+      if (!result) {
+        setMsg("Backup cancelled.");
         return;
       }
-      if (!selected.configured)
-        throw new Error("Could not enable Documents/Penny backups.");
-      setBackupFolder(selected);
-      const result = await runAutoBackup();
-      setBackupStatus(await getBackupStatus());
-      setMsg(
-        result.weeklyRan
-          ? "Documents/Penny selected and weekly backup created."
-          : "Documents/Penny selected for weekly backups.",
-      );
+      setMsg(`Saved ${result.count} expenses to ${result.path}`);
     });
 
   const restore = (e) =>
@@ -326,24 +304,16 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
         <h3>Backup</h3>
         <p className="muted">
           Daily snapshots stay in app-private storage and are deleted if Penny
-          is uninstalled. Weekly and device-saved backups use shared
-          Documents/Penny after you choose Documents once. If unavailable,
-          Penny asks monthly about making a manual backup.
+          is uninstalled. Weekly and device-saved backups go to
+          /storage/emulated/0/Penny. Tap Save to Backup and allow access if
+          prompted; if the folder is missing, create Penny in Files first.
+          Weekly backups run when Penny opens or resumes.
         </p>
         <button className="btn primary" onClick={backup}>
           Share backup
         </button>
-        <button className="btn ghost" onClick={chooseDocumentsFolder}>
-          {backupFolder?.configured
-            ? "Change Documents backup folder"
-            : "Choose Documents backup folder"}
-        </button>
-        <button
-          className="btn ghost"
-          onClick={saveToDevice}
-          disabled={!backupFolder?.configured}
-        >
-          Save to device
+        <button className="btn ghost" onClick={saveToDevice}>
+          Save to Backup
         </button>
         <button className="btn ghost" onClick={() => fileRef.current.click()}>
           Restore from file

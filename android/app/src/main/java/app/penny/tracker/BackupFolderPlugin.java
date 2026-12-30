@@ -24,10 +24,10 @@ public class BackupFolderPlugin extends Plugin {
     private static final String PREFS = "penny_backup_folder";
     private static final String TREE_URI = "tree_uri";
     private static final String MIME_JSON = "application/json";
-    private static final String DOCUMENTS_ID = "primary:Documents";
+    private static final String BACKUP_FOLDER_ID = "primary:Penny";
     private static final String DOCUMENTS_AUTHORITY =
         "com.android.externalstorage.documents";
-    private static final String FOLDER_NAME = "Penny";
+    private static final String BACKUP_LOCATION = "/storage/emulated/0/Penny";
 
     @PluginMethod
     public void chooseDocumentsFolder(PluginCall call) {
@@ -40,7 +40,7 @@ public class BackupFolderPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Uri initialUri = DocumentsContract.buildDocumentUri(
                 DOCUMENTS_AUTHORITY,
-                DOCUMENTS_ID
+                BACKUP_FOLDER_ID
             );
             intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
         }
@@ -68,13 +68,17 @@ public class BackupFolderPlugin extends Plugin {
         Uri treeUri = result.getData().getData();
         if (
             !DOCUMENTS_AUTHORITY.equals(treeUri.getAuthority())
-                || !DOCUMENTS_ID.equals(
+                || !BACKUP_FOLDER_ID.equals(
                     normalizeDocumentId(
                         DocumentsContract.getTreeDocumentId(treeUri)
                     )
                 )
         ) {
-            call.reject("Select the device's Documents folder.");
+            call.reject(
+                "Select " +
+                    BACKUP_LOCATION +
+                    "; if it is missing, create the Penny folder in Files and retry."
+            );
             return;
         }
 
@@ -93,12 +97,11 @@ public class BackupFolderPlugin extends Plugin {
             getContext()
                 .getContentResolver()
                 .takePersistableUriPermission(treeUri, flags);
-            findOrCreatePennyFolder(treeUri);
             preferences().edit().putString(TREE_URI, treeUri.toString()).apply();
             call.resolve(folderStatus(true));
         } catch (Exception error) {
             call.reject(
-                "Could not set up Documents/Penny: " + error.getMessage()
+                "Could not access " + BACKUP_LOCATION + ": " + error.getMessage()
             );
         }
     }
@@ -108,12 +111,17 @@ public class BackupFolderPlugin extends Plugin {
         try {
             Uri treeUri = savedTreeUri();
             boolean available =
-                treeUri != null && hasPersistedAccess(treeUri);
-            if (available) findOrCreatePennyFolder(treeUri);
+                treeUri != null
+                    && BACKUP_FOLDER_ID.equals(
+                        normalizeDocumentId(
+                            DocumentsContract.getTreeDocumentId(treeUri)
+                        )
+                    )
+                    && hasPersistedAccess(treeUri);
             call.resolve(folderStatus(available));
         } catch (Exception error) {
             call.reject(
-                "Could not access Documents/Penny: " + error.getMessage()
+                "Could not access " + BACKUP_LOCATION + ": " + error.getMessage()
             );
         }
     }
@@ -129,7 +137,7 @@ public class BackupFolderPlugin extends Plugin {
 
         try {
             Uri treeUri = requireTreeUri();
-            Uri folderUri = findOrCreatePennyFolder(treeUri);
+            Uri folderUri = backupFolderUri(treeUri);
             Uri fileUri = DocumentsContract.createDocument(
                 getContext().getContentResolver(),
                 folderUri,
@@ -166,8 +174,7 @@ public class BackupFolderPlugin extends Plugin {
     public void listBackups(PluginCall call) {
         try {
             Uri treeUri = requireTreeUri();
-            Uri folderUri = findOrCreatePennyFolder(treeUri);
-            String folderId = DocumentsContract.getDocumentId(folderUri);
+            String folderId = BACKUP_FOLDER_ID;
             Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri,
                 folderId
@@ -189,7 +196,7 @@ public class BackupFolderPlugin extends Plugin {
             ) {
                 if (cursor == null) {
                     throw new IllegalStateException(
-                        "Could not list Documents/Penny."
+                        "Could not list " + BACKUP_LOCATION + "."
                     );
                 }
                 int nameColumn = cursor.getColumnIndexOrThrow(
@@ -227,8 +234,7 @@ public class BackupFolderPlugin extends Plugin {
 
         try {
             Uri treeUri = requireTreeUri();
-            Uri folderUri = findOrCreatePennyFolder(treeUri);
-            String folderId = DocumentsContract.getDocumentId(folderUri);
+            String folderId = BACKUP_FOLDER_ID;
             Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri,
                 folderId
@@ -246,35 +252,11 @@ public class BackupFolderPlugin extends Plugin {
         }
     }
 
-    private Uri findOrCreatePennyFolder(Uri treeUri) throws Exception {
-        Uri rootUri = DocumentsContract.buildDocumentUriUsingTree(
+    private Uri backupFolderUri(Uri treeUri) {
+        return DocumentsContract.buildDocumentUriUsingTree(
             treeUri,
-            DOCUMENTS_ID
+            BACKUP_FOLDER_ID
         );
-        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
-            treeUri,
-            DOCUMENTS_ID
-        );
-        Uri folderUri = findChild(
-            treeUri,
-            childrenUri,
-            FOLDER_NAME,
-            Document.MIME_TYPE_DIR
-        );
-        if (folderUri != null) return folderUri;
-
-        folderUri = DocumentsContract.createDocument(
-            getContext().getContentResolver(),
-            rootUri,
-            Document.MIME_TYPE_DIR,
-            FOLDER_NAME
-        );
-        if (folderUri == null) {
-            throw new IllegalStateException(
-                "Could not create the Penny folder."
-            );
-        }
-        return folderUri;
     }
 
     private Uri findChild(
@@ -329,10 +311,18 @@ public class BackupFolderPlugin extends Plugin {
 
     private Uri requireTreeUri() {
         Uri treeUri = savedTreeUri();
-        if (treeUri == null || !hasPersistedAccess(treeUri)) {
+        if (
+            treeUri == null
+                || !BACKUP_FOLDER_ID.equals(
+                    normalizeDocumentId(
+                        DocumentsContract.getTreeDocumentId(treeUri)
+                    )
+                )
+                || !hasPersistedAccess(treeUri)
+        ) {
             preferences().edit().remove(TREE_URI).apply();
             throw new IllegalStateException(
-                "Choose the Documents folder to enable public backups."
+                "Allow access to " + BACKUP_LOCATION + " to save backups."
             );
         }
         return treeUri;
@@ -366,7 +356,7 @@ public class BackupFolderPlugin extends Plugin {
     private JSObject folderStatus(boolean available) {
         JSObject response = new JSObject();
         response.put("configured", available);
-        if (available) response.put("location", "Documents/Penny");
+        if (available) response.put("location", BACKUP_LOCATION);
         return response;
     }
 

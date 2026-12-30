@@ -25,10 +25,14 @@ async function backupJson() {
 }
 
 export async function saveBackupToDevice() {
+  let folder = await BackupFolder.getDocumentsFolder();
+  if (!folder.configured) {
+    folder = await BackupFolder.chooseDocumentsFolder();
+    if (folder.cancelled) return null;
+    if (!folder.configured)
+      throw new Error("Allow access to /storage/emulated/0/Penny to save backups.");
+  }
   const { data, json } = await backupJson();
-  const folder = await BackupFolder.getDocumentsFolder();
-  if (!folder.configured)
-    throw new Error("Choose the Documents folder before saving a device backup.");
   const result = await BackupFolder.writeBackup({
     name: `penny-manual-${timestamp()}.json`,
     data: json,
@@ -38,7 +42,7 @@ export async function saveBackupToDevice() {
   await setMeta("lastSavedAt", savedAt);
   return {
     count: data.expenses.length,
-    path: `Documents/Penny/${result.name}`,
+    path: `/storage/emulated/0/Penny/${result.name}`,
   };
 }
 
@@ -262,7 +266,7 @@ export async function runAutoBackup() {
     } else {
       await setMeta(
         "lastWeeklyError",
-        "Choose the Documents folder to enable weekly public backups.",
+        "Tap Save to Backup and allow access to /storage/emulated/0/Penny to enable weekly backups.",
       );
     }
   } catch (error) {

@@ -92,7 +92,7 @@ describe("backup schedules", () => {
     vi.useRealTimers();
   });
 
-  it("writes daily backups privately and weekly backups to the selected public folder", async () => {
+  it("writes daily backups privately and weekly backups to the granted public folder", async () => {
     mocks.readdir.mockResolvedValue({
       files: Array.from({ length: 8 }, (_, i) => ({
         name: `penny-daily-${String(i + 1).padStart(2, "0")}.json`,
@@ -145,6 +145,7 @@ describe("backup schedules", () => {
     mocks.getDocumentsFolder.mockResolvedValue({ configured: false });
 
     expect((await runAutoBackup()).manualBackupReminderDue).toBe(true);
+    expect(metadata.lastWeeklyError).toContain("Save to Backup");
     expect(metadata.lastManualPromptAt).toBe(new Date().toISOString());
     expect((await runAutoBackup()).manualBackupReminderDue).toBe(false);
 
@@ -164,14 +165,39 @@ describe("backup schedules", () => {
     expect(metadata.lastWeeklyError).toBe("Public folder unavailable.");
   });
 
-  it("saves a manual device backup into Documents/Penny", async () => {
+  it("requests folder access from Save to Backup and saves to Penny", async () => {
+    mocks.getDocumentsFolder.mockResolvedValue({ configured: false });
+    mocks.chooseDocumentsFolder.mockResolvedValue({
+      configured: true,
+      location: "/storage/emulated/0/Penny",
+    });
+
     const result = await saveBackupToDevice();
 
+    expect(mocks.chooseDocumentsFolder).toHaveBeenCalledOnce();
     expect(mocks.writeBackup).toHaveBeenCalledWith(
       expect.objectContaining({
         name: expect.stringMatching(/^penny-manual-.*\.json$/),
       }),
     );
-    expect(result.path).toMatch(/^Documents\/Penny\/penny-manual-/);
+    expect(result.path).toMatch(/^\/storage\/emulated\/0\/Penny\/penny-manual-/);
+  });
+
+  it("does not save when folder access is cancelled", async () => {
+    mocks.getDocumentsFolder.mockResolvedValue({ configured: false });
+    mocks.chooseDocumentsFolder.mockResolvedValue({ cancelled: true });
+
+    await expect(saveBackupToDevice()).resolves.toBeNull();
+    expect(mocks.writeBackup).not.toHaveBeenCalled();
+  });
+
+  it("reports when the requested backup folder access was not granted", async () => {
+    mocks.getDocumentsFolder.mockResolvedValue({ configured: false });
+    mocks.chooseDocumentsFolder.mockResolvedValue({ configured: false });
+
+    await expect(saveBackupToDevice()).rejects.toThrow(
+      "Allow access to /storage/emulated/0/Penny to save backups.",
+    );
+    expect(mocks.writeBackup).not.toHaveBeenCalled();
   });
 });
