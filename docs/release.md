@@ -9,6 +9,7 @@ version for tagged releases.
 
 - [ ] Agree on the release version and update `package.json` and Android
   `versionName`; increment Android `versionCode` for every Android release.
+- [ ] Update `CHANGELOG.md` with user-facing changes since the previous release.
 - [ ] Review all changes, database migrations, and backup compatibility.
 - [ ] Run `npm ci`, `npm run lint`, `npm test`, and `npm run build`.
 - [ ] Run `npx cap sync android`, then build and test on a clean Android

@@ -81,6 +81,7 @@ before relying on a backup or handling sensitive records.
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md) — user-facing changes by release.
 - [How Penny works](docs/architecture.md) — app structure, storage, totals, and
   database migrations.
 - [Data and backups](docs/data-and-backups.md) — local data, backup format, and
