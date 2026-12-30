@@ -19,21 +19,24 @@ Penny makes two kinds of automatic backups when the app starts or resumes:
 - **Daily private backups** are saved in Penny's app-private storage. Penny
   keeps the newest seven. They need no folder permission, but Android removes
   them when Penny is uninstalled.
-- **Weekly public backups** are saved in `Documents/Penny` through Android's
-  Storage Access Framework. In Settings, select the device's Documents folder
-  to grant Penny persistent read/write access. Penny keeps the newest five
-  weekly backups. If it cannot make a weekly public backup, the app asks about
-  making a manual backup monthly.
+- **Weekly public backups** are saved in `/storage/emulated/0/Penny` through
+  Android's Storage Access Framework. Tap **Save to Backup** and grant Penny
+  access directly to the Penny folder when prompted. This folder is at the
+  root of Internal Storage; Penny gets access to the folder, not the storage
+  root. If the folder does not exist, create it in Files and try again. Penny
+  keeps the newest five weekly backups. If it cannot make a weekly public
+  backup, the app explains how to grant access in Settings.
 
 Automatic scheduling only runs when Penny opens or resumes; it does not run
-while the app stays closed. **Save to device** also writes to `Documents/Penny`
-and requires the folder grant. **Share backup** opens Android's share sheet.
+while the app stays closed. **Save to Backup** writes to
+`/storage/emulated/0/Penny` and requests the folder grant when needed.
+**Share backup** opens Android's share sheet.
 
-Files in `Documents/Penny` remain after uninstall, but the SAF permission is
-revoked; after reinstalling, select Documents again to let Penny access the
-folder. Neither private nor public copies protect against device loss or
-damage, so use **Share backup** to keep an additional copy somewhere separate
-from the phone.
+Files in `/storage/emulated/0/Penny` remain after uninstall, but the SAF
+permission is revoked; after reinstalling, tap **Save to Backup** again to let
+Penny access the folder. Neither private nor public copies protect against
+device loss or damage, so use **Share backup** to keep an additional copy
+somewhere separate from the phone.
 
 ## Export
 

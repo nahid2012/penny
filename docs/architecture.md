@@ -60,10 +60,12 @@ version and the current export format is version 6; see
 `src/backup.js` coordinates daily private backups, weekly public backups,
 manual exports, restore safety copies, and retention. Daily files live in the
 app's private `Directory.Data` storage. Public files are managed by
-`BackupFolderPlugin.java` using Android's Storage Access Framework; the user
-grants access to `Documents`, and the plugin creates and manages
-`Documents/Penny` using persisted content-URI permissions. It deliberately
-does not request broad external-storage permissions.
+`BackupFolderPlugin.java` using Android's Storage Access Framework. The user
+grants access directly to `/storage/emulated/0/Penny`, a folder at the root of
+Internal Storage; if it is missing, the user creates it in a file manager
+before granting access. Penny stores a persisted content-URI permission for
+that folder and does not access the storage root or request broad
+external-storage permissions.
 
 Automatic backup checks run on app startup and resume. They are not scheduled
 for execution while the app is closed. SAF grants do not survive uninstall,

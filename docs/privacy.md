@@ -12,11 +12,13 @@ device settings.
 
 Daily automatic backups are stored in Penny's private app storage and are
 deleted when the app is uninstalled. Weekly automatic backups and manual
-**Save to device** copies are stored in `Documents/Penny` after the user grants
-access to the Documents folder through Android's Storage Access Framework.
-Those public files remain after uninstall, while Android revokes Penny's
-folder-access grant. Weekly automatic checks run only while the app starts or
-resumes.
+**Save to Backup** copies are stored in `/storage/emulated/0/Penny` after the
+user grants access directly to that folder through Android's Storage Access
+Framework. It is at the root of Internal Storage; Penny receives access to the
+Penny folder, not the storage root. If the folder does not exist, the user
+creates it in a file manager before granting access. Those public files remain
+after uninstall, while Android revokes Penny's folder-access grant. Weekly
+automatic checks run only while the app starts or resumes.
 
 **Share backup** creates a JSON file in temporary app storage and opens
 Android's share sheet. Any destination selected there (for example, another

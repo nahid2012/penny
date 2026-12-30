@@ -62,11 +62,11 @@ Decisions already made:
 **Data (migration 4).** `meta (key TEXT PRIMARY KEY, value TEXT)` for backup
 dates and the last backed-up content hash. It is not exported.
 
-- [x] Settings actions: daily private backups, **Save to device** in public
-  `Documents/Penny`, and **Share backup**.
+- [x] Settings actions: daily private backups, **Save to Backup** in public
+  `/storage/emulated/0/Penny`, and **Share backup**.
 - [x] Daily private backups run on app start/resume and keep the newest 7.
 - [x] Weekly public backups use a custom Android SAF plugin, require a
-  user-granted Documents tree, and keep the newest 5.
+  user-granted Penny-folder tree, and keep the newest 5.
 - [x] If weekly public backups are unavailable, ask about making a manual
   backup monthly.
 - [x] Backup failures do not prevent app startup and are surfaced to the user.
@@ -76,18 +76,20 @@ dates and the last backed-up content hash. It is not exported.
 
 Automatic backups only run while the app starts or resumes; they are not
 scheduled while Penny is closed. Daily backups are private and are deleted on
-uninstall. Public Documents files survive uninstall, but the access grant does
-not, so after reinstall the user must select Documents again. A copy on the
-phone does not protect against losing the phone.
+uninstall. Public files in `/storage/emulated/0/Penny` survive uninstall, but
+the access grant does not, so after reinstall the user must grant access to the
+Penny folder again. If that folder is missing, create it in a file manager
+before granting access. Penny accesses only that folder, not the storage root.
+A copy on the phone does not protect against losing the phone.
 
 **Done when (on device)**
 
 - [ ] The saved file is visible in a file manager.
 - [ ] Daily private backups rotate, and weekly SAF backups appear in
-      `Documents/Penny`.
-- [ ] Manual Save to device and Share backup work.
-- [ ] After reinstall, the app requests the Documents grant again and can use
-      existing public backups.
+      `/storage/emulated/0/Penny`.
+- [ ] Manual Save to Backup and Share backup work.
+- [ ] After reinstall, the app requests the Penny-folder grant again and can
+      use existing public backups.
 
 ## Phase 3: quick-add presets
 

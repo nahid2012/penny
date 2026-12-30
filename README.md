@@ -59,11 +59,13 @@ by itself provide the native Android SQLite runtime. See
 
 Penny creates a daily backup in its private app storage and keeps the newest
 seven. These daily copies are removed when the app is uninstalled. Weekly
-backups and **Save to device** use `Documents/Penny` through Android's Storage
-Access Framework (SAF). Select the device's Documents folder once in Settings
-to grant access; if weekly backups are unavailable, Penny asks about making a
-manual backup monthly. Public Documents backups remain after uninstall, but
-Android removes the access grant, so select Documents again after reinstalling.
+backups and **Save to Backup** use `/storage/emulated/0/Penny` through Android's
+Storage Access Framework (SAF). On the first save, choose the Penny folder at
+the root of Internal Storage to grant access. If it does not exist, create it
+in a file manager and try again. Penny accesses that folder only, not the
+storage root. Weekly backups run when the app is opened or resumed. The public
+Penny folder remains after uninstall, but Android removes the access grant, so
+grant access again after reinstalling.
 
 Automatic backups run when Penny is opened or resumed, not while the app stays
 closed. **Settings → Share backup** opens Android's share sheet for an
