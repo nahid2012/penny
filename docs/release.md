@@ -75,7 +75,7 @@ directory and does not attach signing material to the release.
 
 ## GitHub release
 
-After the final checks pass, push a version tag (for example, `v1.0.0`) that
+After the final checks pass, push a version tag (for example, `v1.1.0`) that
 matches the app version and points to a commit on `main`. The workflow creates
 the GitHub Release with generated notes and attaches the signed APK. Do not
 attach debug builds, signing materials, device data, or backup files.

@@ -391,6 +391,78 @@ describe("receipts", () => {
     expect((await db.monthSummary(ym)).total).toBe(4321); // bad file changed nothing
   });
 
+  it("rejects invalid backup versions without replacing data", async () => {
+    await db.addExpense({
+      description: "Version validation expense",
+      amountMinor: 1000,
+      categoryId: cats.Food,
+      date: "2026-10-25",
+    });
+    await db.addIncome({
+      description: "Version validation income",
+      amountMinor: 2000,
+      source: "Salary",
+      date: "2026-10-25",
+    });
+    await db.addPreset({
+      label: "Version validation preset",
+      categoryId: cats.Transport,
+      unitPriceMinor: 1000,
+      quantityMilli: 1000,
+    });
+    await db.addRecurring({
+      kind: "expense",
+      title: "Version validation recurring",
+      amountMinor: null,
+      defaultAmountMinor: null,
+      categoryId: cats.Bills,
+      source: null,
+      mode: "ask",
+      frequency: "monthly",
+      anchorDate: todayLocal(),
+      nextDue: todayLocal(),
+      remindDaysBefore: 0,
+      active: true,
+    });
+    const before = await db.exportAll();
+
+    for (const version of [0, -1, 1.5, "6", "unknown", null, undefined]) {
+      await expect(
+        db.importAll({ ...before, version }),
+      ).rejects.toThrow("This backup has an invalid version.");
+      const after = await db.exportAll();
+      expect(after.expenses).toEqual(before.expenses);
+      expect(after.income).toEqual(before.income);
+      expect(after.presets).toEqual(before.presets);
+      expect(after.recurring).toEqual(before.recurring);
+    }
+
+    await expect(
+      db.importAll({ ...before, version: 7 }),
+    ).rejects.toThrow("This backup was made by a newer version of Penny.");
+    const afterFutureVersion = await db.exportAll();
+    expect(afterFutureVersion.expenses).toEqual(before.expenses);
+    expect(afterFutureVersion.income).toEqual(before.income);
+    expect(afterFutureVersion.presets).toEqual(before.presets);
+    expect(afterFutureVersion.recurring).toEqual(before.recurring);
+  });
+
+  it("continues to treat a missing backup version as v1", async () => {
+    await db.importAll({
+      app: "penny",
+      expenses: [{
+        description: "Versionless legacy expense",
+        amountMinor: 1234,
+        category: "Food",
+        date: "2026-10-28",
+      }],
+    });
+
+    expect(
+      (await db.listExpenses()).map((expense) => expense.description),
+    ).toEqual(["Versionless legacy expense"]);
+  });
+
   it("deleting a receipt removes its items and its spending", async () => {
     await db.addReceipt(receipt());
     const id = (await db.listExpenses()).find((x) => x.kind === "receipt").id;

@@ -1092,7 +1092,9 @@ export async function exportAll() {
 export async function importAll(data) {
   if (data?.app !== "penny" || !Array.isArray(data.expenses))
     throw new Error("This is not a Penny backup file.");
-  const version = data.version ?? 1;
+  const version = Object.hasOwn(data, "version") ? data.version : 1;
+  if (!Number.isInteger(version) || version < 1)
+    throw new Error("This backup has an invalid version.");
   if (version > 6)
     throw new Error("This backup was made by a newer version of Penny.");
   if (version >= 3 && !Array.isArray(data.income))
