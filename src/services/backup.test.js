@@ -111,8 +111,9 @@ describe("backup schedules", () => {
       })),
     });
     mocks.listBackups.mockResolvedValue({
-      files: Array.from({ length: 6 }, (_, i) =>
-        `penny-weekly-${String(i + 1).padStart(2, "0")}.json`,
+      files: Array.from(
+        { length: 6 },
+        (_, i) => `penny-weekly-${String(i + 1).padStart(2, "0")}.json`,
       ),
     });
 
@@ -214,13 +215,15 @@ describe("backup schedules", () => {
   });
 
   it("previews every data type restored by current and legacy backups", () => {
-    expect(parseBackupPreview({
-      app: "penny",
-      expenses: [{ kind: "receipt" }, {}],
-      income: [{}],
-      presets: [{}, {}],
-      recurring: [{}],
-    })).toMatchObject({
+    expect(
+      parseBackupPreview({
+        app: "penny",
+        expenses: [{ kind: "receipt" }, {}],
+        income: [{}],
+        presets: [{}, {}],
+        recurring: [{}],
+      }),
+    ).toMatchObject({
       expenses: 2,
       receipts: 1,
       income: 1,

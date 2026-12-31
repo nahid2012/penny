@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addExpense, updateExpense, deleteExpense, listDescriptions } from "../../data/db";
+import {
+  addExpense,
+  updateExpense,
+  deleteExpense,
+  listDescriptions,
+} from "../../data/db";
 import { formatAmount, parseAmount, todayLocal, lineTotal } from "../../shared/money";
 import { CURRENCY } from "../../shared/config";
 import { success, warn } from "../../shared/haptics";
@@ -16,11 +21,12 @@ export default function ExpenseSheet({
   const initialAmount = expense
     ? (expense.amountMinor / CURRENCY.minorPerMajor).toFixed(2)
     : prefill?.unitPriceMinor != null
-      ? ((lineTotal(prefill.unitPriceMinor, prefill.quantityMilli) ?? 0) /
-          CURRENCY.minorPerMajor).toFixed(2)
-    : "";
-  const initialCategoryId =
-    expense?.categoryId ?? prefill?.categoryId ?? cats[0].id;
+      ? (
+          (lineTotal(prefill.unitPriceMinor, prefill.quantityMilli) ?? 0) /
+          CURRENCY.minorPerMajor
+        ).toFixed(2)
+      : "";
+  const initialCategoryId = expense?.categoryId ?? prefill?.categoryId ?? cats[0].id;
   const initialDate = expense?.date ?? todayLocal();
   const initialDescription = expense?.description ?? prefill?.label ?? "";
   const [f, setF] = useState(
@@ -85,10 +91,7 @@ export default function ExpenseSheet({
       : Boolean(f.description.trim() || f.amount.trim());
 
   const requestClose = useCallback(() => {
-    if (
-      dirty &&
-      !window.confirm("Discard this expense? Your changes won't be saved.")
-    )
+    if (dirty && !window.confirm("Discard this expense? Your changes won't be saved."))
       return;
     dismiss(onClose);
   }, [dirty, dismiss, onClose]);
@@ -119,9 +122,7 @@ export default function ExpenseSheet({
       date: f.date,
     };
     try {
-      expense
-        ? await updateExpense(expense.id, payload)
-        : await addExpense(payload);
+      expense ? await updateExpense(expense.id, payload) : await addExpense(payload);
       success();
       dismiss(() => onSaved(expense ? "Changes saved" : "Expense added"));
     } catch (err) {
@@ -161,10 +162,7 @@ export default function ExpenseSheet({
   }
 
   return (
-    <div
-      className={`backdrop ${closing ? "closing" : ""}`}
-      onClick={requestClose}
-    >
+    <div className={`backdrop ${closing ? "closing" : ""}`} onClick={requestClose}>
       <form
         className="sheet"
         ref={dialogRef}
@@ -211,7 +209,9 @@ export default function ExpenseSheet({
             ))}
           </datalist>
           {suggestionsError && (
-            <span className="muted" role="status">{suggestionsError}</span>
+            <span className="muted" role="status">
+              {suggestionsError}
+            </span>
           )}
         </label>
         <div className="two">
@@ -240,12 +240,7 @@ export default function ExpenseSheet({
           {saving ? "Saving…" : expense ? "Save changes" : "Add expense"}
         </button>
         {expense && (
-          <button
-            className="btn danger"
-            type="button"
-            onClick={remove}
-            disabled={saving}
-          >
+          <button className="btn danger" type="button" onClick={remove} disabled={saving}>
             {saving ? "Deleting…" : "Delete"}
           </button>
         )}

@@ -61,9 +61,7 @@ describe("receipts", () => {
   it("keeps old expenses after the upgrade", async () => {
     const rows = await db.listExpenses();
     expect(rows).toHaveLength(2);
-    expect(rows.every((r) => r.kind === "simple" && r.itemCount === 0)).toBe(
-      true,
-    );
+    expect(rows.every((r) => r.kind === "simple" && r.itemCount === 0)).toBe(true);
   });
 
   it("tracks income separately and computes net without changing spending totals", async () => {
@@ -109,10 +107,7 @@ describe("receipts", () => {
       quantityMilli: 1000,
     });
     let presets = await db.listPresets();
-    expect(presets.map((p) => p.label)).toEqual([
-      "Office rickshaw",
-      "Variable recharge",
-    ]);
+    expect(presets.map((p) => p.label)).toEqual(["Office rickshaw", "Variable recharge"]);
     await db.reorderPresets(presets.map((p) => p.id).reverse());
     presets = await db.listPresets();
     expect(presets[0].label).toBe("Variable recharge");
@@ -177,11 +172,7 @@ describe("receipts", () => {
       .filter((item) => item.title.startsWith("Window "))
       .map((item) => item.title);
 
-    expect(visible).toEqual([
-      "Window overdue",
-      "Window today",
-      "Window day seven",
-    ]);
+    expect(visible).toEqual(["Window overdue", "Window today", "Window day seven"]);
   });
 
   it("records a fixed recurring payment early without shifting its schedule", async () => {
@@ -198,9 +189,7 @@ describe("receipts", () => {
       remindDaysBefore: 0,
       active: true,
     });
-    const rent = (await db.listRecurring()).find(
-      (item) => item.title === "Early rent",
-    );
+    const rent = (await db.listRecurring()).find((item) => item.title === "Early rent");
 
     await db.postRecurringEarly(rent.id, "2099-12-03");
 
@@ -209,8 +198,9 @@ describe("receipts", () => {
     );
     expect(payment.date).toBe("2099-12-03");
     expect(payment.amountMinor).toBe(100000);
-    expect((await db.listRecurring()).find((item) => item.id === rent.id).nextDue)
-      .toBe("2100-01-20");
+    expect((await db.listRecurring()).find((item) => item.id === rent.id).nextDue).toBe(
+      "2100-01-20",
+    );
     await expect(db.postRecurringEarly(rent.id, "2100-01-20")).rejects.toThrow(
       /not scheduled for early payment/,
     );
@@ -225,11 +215,7 @@ describe("receipts", () => {
     expect(r.categoryCount).toBe(2);
     expect(r.category).toBe("Food");
     const full = await db.getReceipt(r.id);
-    expect(full.items.map((i) => i.name)).toEqual([
-      "Rice 5kg",
-      "Onion",
-      "Notebook",
-    ]);
+    expect(full.items.map((i) => i.name)).toEqual(["Rice 5kg", "Onion", "Notebook"]);
     expect(full.notes).toBe("weekly");
   });
 
@@ -240,9 +226,7 @@ describe("receipts", () => {
     expect(s.byCategory.reduce((a, c) => a + c.total, 0)).toBe(s.total);
     const food = s.byCategory.find((c) => c.category === "Food").total;
     expect(food).toBe(36000 + 9000);
-    expect(s.byCategory.find((c) => c.category === "Education").total).toBe(
-      13500,
-    );
+    expect(s.byCategory.find((c) => c.category === "Education").total).toBe(13500);
   });
 
   it("category filter returns receipts with a matching item and only their share", async () => {
@@ -298,12 +282,8 @@ describe("receipts", () => {
 
   it("rejects invalid receipts without writing anything", async () => {
     const before = (await db.listExpenses()).length;
-    await expect(db.addReceipt(receipt({ items: [] }))).rejects.toThrow(
-      /at least one/,
-    );
-    await expect(db.addReceipt(receipt({ title: " " }))).rejects.toThrow(
-      /Title/,
-    );
+    await expect(db.addReceipt(receipt({ items: [] }))).rejects.toThrow(/at least one/);
+    await expect(db.addReceipt(receipt({ title: " " }))).rejects.toThrow(/Title/);
     await expect(
       db.addReceipt(
         receipt({
@@ -427,9 +407,9 @@ describe("receipts", () => {
     const before = await db.exportAll();
 
     for (const version of [0, -1, 1.5, "6", "unknown", null, undefined]) {
-      await expect(
-        db.importAll({ ...before, version }),
-      ).rejects.toThrow("This backup has an invalid version.");
+      await expect(db.importAll({ ...before, version })).rejects.toThrow(
+        "This backup has an invalid version.",
+      );
       const after = await db.exportAll();
       expect(after.expenses).toEqual(before.expenses);
       expect(after.income).toEqual(before.income);
@@ -437,9 +417,9 @@ describe("receipts", () => {
       expect(after.recurring).toEqual(before.recurring);
     }
 
-    await expect(
-      db.importAll({ ...before, version: 7 }),
-    ).rejects.toThrow("This backup was made by a newer version of Penny.");
+    await expect(db.importAll({ ...before, version: 7 })).rejects.toThrow(
+      "This backup was made by a newer version of Penny.",
+    );
     const afterFutureVersion = await db.exportAll();
     expect(afterFutureVersion.expenses).toEqual(before.expenses);
     expect(afterFutureVersion.income).toEqual(before.income);
@@ -450,17 +430,19 @@ describe("receipts", () => {
   it("continues to treat a missing backup version as v1", async () => {
     await db.importAll({
       app: "penny",
-      expenses: [{
-        description: "Versionless legacy expense",
-        amountMinor: 1234,
-        category: "Food",
-        date: "2026-10-28",
-      }],
+      expenses: [
+        {
+          description: "Versionless legacy expense",
+          amountMinor: 1234,
+          category: "Food",
+          date: "2026-10-28",
+        },
+      ],
     });
 
-    expect(
-      (await db.listExpenses()).map((expense) => expense.description),
-    ).toEqual(["Versionless legacy expense"]);
+    expect((await db.listExpenses()).map((expense) => expense.description)).toEqual([
+      "Versionless legacy expense",
+    ]);
   });
 
   it("deleting a receipt removes its items and its spending", async () => {
@@ -517,13 +499,10 @@ describe("receipts", () => {
     const backup = JSON.parse(JSON.stringify(await db.exportAll()));
     expect(backup.version).toBe(6);
     expect(
-      backup.recurring.find((item) => item.title === "Electricity")
-        .defaultAmountMinor,
+      backup.recurring.find((item) => item.title === "Electricity").defaultAmountMinor,
     ).toBe(15000);
     await db.importAll(backup);
-    electricity = (await db.listRecurring()).find(
-      (item) => item.title === "Electricity",
-    );
+    electricity = (await db.listRecurring()).find((item) => item.title === "Electricity");
     expect(electricity.defaultAmountMinor).toBe(15000);
 
     await db.importAll({
@@ -535,9 +514,7 @@ describe("receipts", () => {
         return oldItem;
       }),
     });
-    electricity = (await db.listRecurring()).find(
-      (item) => item.title === "Electricity",
-    );
+    electricity = (await db.listRecurring()).find((item) => item.title === "Electricity");
     expect(electricity.defaultAmountMinor).toBeNull();
   });
 });

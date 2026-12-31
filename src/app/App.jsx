@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App as CapacitorApp } from "@capacitor/app";
-import {
-  initDb,
-  listCategories,
-  listPresets,
-  catchUpRecurring,
-} from "../data/db";
+import { initDb, listCategories, listPresets, catchUpRecurring } from "../data/db";
 import Dashboard from "../features/dashboard/Dashboard";
 import History from "../features/history/History";
 import Settings from "../features/settings/Settings";
@@ -118,8 +113,7 @@ export default function App() {
         await rescheduleNotifications();
       } catch (error) {
         console.error("Failed to finish startup tasks:", error);
-        if (active)
-          showToast(error.message || "Some startup tasks could not finish.");
+        if (active) showToast(error.message || "Some startup tasks could not finish.");
       }
     })();
     return () => {

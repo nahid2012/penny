@@ -7,8 +7,7 @@ export function parseAmount(input) {
   const s = String(input).trim();
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
   const [whole, frac = ""] = s.split(".");
-  const minor =
-    Number(whole) * CURRENCY.minorPerMajor + Number(frac.padEnd(2, "0"));
+  const minor = Number(whole) * CURRENCY.minorPerMajor + Number(frac.padEnd(2, "0"));
   return Number.isSafeInteger(minor) && minor > 0 && minor <= MAX_AMOUNT_MINOR
     ? minor
     : null;
@@ -92,8 +91,7 @@ export function formatDate(dateStr) {
     day: "numeric",
     month: "short",
   };
-  if (Number(dateStr.slice(0, 4)) !== new Date().getFullYear())
-    options.year = "numeric";
+  if (Number(dateStr.slice(0, 4)) !== new Date().getFullYear()) options.year = "numeric";
   return new Date(dateStr + "T00:00:00").toLocaleDateString("en-GB", options);
 }
 

@@ -19,10 +19,7 @@ export default function AddChooser({ presets = [], cats = [], onPick, onClose })
   useModalFocus(dialogRef, requestClose);
 
   return (
-    <div
-      className={`backdrop ${closing ? "closing" : ""}`}
-      onClick={requestClose}
-    >
+    <div className={`backdrop ${closing ? "closing" : ""}`} onClick={requestClose}>
       <div
         className="sheet"
         ref={dialogRef}
@@ -73,11 +70,7 @@ export default function AddChooser({ presets = [], cats = [], onPick, onClose })
             ))}
           </div>
         )}
-        <button
-          className="btn ghost"
-          type="button"
-          onClick={requestClose}
-        >
+        <button className="btn ghost" type="button" onClick={requestClose}>
           Cancel
         </button>
       </div>

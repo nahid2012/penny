@@ -1,9 +1,4 @@
-import {
-  formatAmount,
-  formatDate,
-  formatQuantity,
-  lineTotal,
-} from "./money";
+import { formatAmount, formatDate, formatQuantity, lineTotal } from "./money";
 import { CATEGORY_STYLE } from "./config";
 import { tap } from "./haptics";
 
@@ -19,9 +14,7 @@ export function CategoryIcon({ name }) {
 // Receipts get their own icon, tinted with their category's colour when all
 // items share one, and a neutral blue when the receipt is mixed.
 function ReceiptIcon({ category, mixed }) {
-  const hue = mixed
-    ? 215
-    : (CATEGORY_STYLE[category] ?? CATEGORY_STYLE.Other).hue;
+  const hue = mixed ? 215 : (CATEGORY_STYLE[category] ?? CATEGORY_STYLE.Other).hue;
   return (
     <span className="icon" style={{ "--h": hue }} aria-hidden>
       🧾
@@ -60,9 +53,7 @@ export function ExpenseRow({ x, i = 0, onClick }) {
         </span>
         <span className="row-amount-wrap">
           <span className="row-amount">{formatAmount(share)}</span>
-          {partial && (
-            <span className="row-of">of {formatAmount(x.amountMinor)}</span>
-          )}
+          {partial && <span className="row-of">of {formatAmount(x.amountMinor)}</span>}
         </span>
       </button>
     </li>
@@ -87,9 +78,7 @@ export function TransactionRow({ x, i = 0, onClick }) {
             <span className="row-title">{x.description}</span>
             <span className="row-sub">{`${formatDate(x.date)} · ${x.source}`}</span>
           </span>
-          <span className="row-amount income-amount">
-            +{formatAmount(x.amountMinor)}
-          </span>
+          <span className="row-amount income-amount">+{formatAmount(x.amountMinor)}</span>
         </button>
       </li>
     );
@@ -110,17 +99,18 @@ export function Empty({ title, hint }) {
 }
 
 export function PresetChip({ preset, cats, onClick, receipt = false }) {
-  const category =
-    cats.find((item) => item.id === preset.categoryId)?.name ?? "Other";
+  const category = cats.find((item) => item.id === preset.categoryId)?.name ?? "Other";
   const quantity = formatQuantity(preset.quantityMilli);
   const total =
     preset.unitPriceMinor == null
       ? null
       : lineTotal(preset.unitPriceMinor, preset.quantityMilli);
   const detail = receipt
-    ? `${category} · ${preset.unitPriceMinor == null
-        ? `Quantity ${quantity}`
-        : `${formatAmount(preset.unitPriceMinor)} each × ${quantity}`}`
+    ? `${category} · ${
+        preset.unitPriceMinor == null
+          ? `Quantity ${quantity}`
+          : `${formatAmount(preset.unitPriceMinor)} each × ${quantity}`
+      }`
     : `${category}${total == null ? "" : ` · Total ${formatAmount(total)}`}`;
 
   return (

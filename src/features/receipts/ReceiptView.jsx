@@ -12,8 +12,7 @@ export default function ReceiptView({ id, onClose, onEdit }) {
   const [retry, setRetry] = useState(0);
   const [loadResult, setLoadResult] = useState(null);
   const requestKey = `${id}:${retry}`;
-  const currentResult =
-    loadResult?.requestKey === requestKey ? loadResult : null;
+  const currentResult = loadResult?.requestKey === requestKey ? loadResult : null;
   const loadState = currentResult?.state ?? "loading";
   const loadError = currentResult?.error ?? "";
   const r = currentResult?.receipt ?? null;
@@ -53,12 +52,13 @@ export default function ReceiptView({ id, onClose, onEdit }) {
   const requestClose = useCallback(() => dismiss(onClose), [dismiss, onClose]);
   useModalFocus(dialogRef, requestClose);
 
-  const groups = loadState === "loaded" && r
-    ? categoryTotals(r.items).map((g) => ({
-        ...g,
-        name: r.items.find((i) => i.categoryId === g.categoryId).category,
-      }))
-    : [];
+  const groups =
+    loadState === "loaded" && r
+      ? categoryTotals(r.items).map((g) => ({
+          ...g,
+          name: r.items.find((i) => i.categoryId === g.categoryId).category,
+        }))
+      : [];
 
   return (
     <div
@@ -70,11 +70,7 @@ export default function ReceiptView({ id, onClose, onEdit }) {
       tabIndex={-1}
     >
       <div className="screen-bar">
-        <button
-          className="icon-btn"
-          aria-label="Close"
-          onClick={requestClose}
-        >
+        <button className="icon-btn" aria-label="Close" onClick={requestClose}>
           ✕
         </button>
         <h2>Receipt</h2>
@@ -82,7 +78,11 @@ export default function ReceiptView({ id, onClose, onEdit }) {
       </div>
 
       <div className="screen-body">
-        {loadState === "loading" && <p className="muted" role="status">Loading receipt…</p>}
+        {loadState === "loading" && (
+          <p className="muted" role="status">
+            Loading receipt…
+          </p>
+        )}
         {loadState === "missing" && (
           <p className="error" role="alert">
             This receipt no longer exists.
@@ -90,7 +90,9 @@ export default function ReceiptView({ id, onClose, onEdit }) {
         )}
         {loadState === "error" && (
           <>
-            <p className="error" role="alert">{loadError}</p>
+            <p className="error" role="alert">
+              {loadError}
+            </p>
             <button
               type="button"
               className="btn ghost"
@@ -132,9 +134,7 @@ export default function ReceiptView({ id, onClose, onEdit }) {
                         {formatAmount(it.unitPriceMinor)} · {it.category}
                       </span>
                     </span>
-                    <span className="line-amount">
-                      {formatAmount(it.lineTotalMinor)}
-                    </span>
+                    <span className="line-amount">{formatAmount(it.lineTotalMinor)}</span>
                   </li>
                 ))}
               </ul>

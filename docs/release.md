@@ -8,28 +8,28 @@ version for tagged releases.
 ## Before a release
 
 - [ ] Agree on the release version and update `package.json` and Android
-  `versionName`; increment Android `versionCode` for every Android release.
+      `versionName`; increment Android `versionCode` for every Android release.
 - [ ] Update `CHANGELOG.md` with user-facing changes since the previous release.
 - [ ] Review all changes, database migrations, and backup compatibility.
 - [ ] Run `npm ci`, `npm run lint`, `npm test`, and `npm run build`.
 - [ ] Run `npx cap sync android`, then build and test on a clean Android
-  emulator/device.
+      emulator/device.
 - [ ] Check backup export and restore, including a version 1 backup and the
-  current version 6 backup with receipts, income, presets, and recurring
-  templates. Confirm restore replacement behavior is clear.
+      current version 6 backup with receipts, income, presets, and recurring
+      templates. Confirm restore replacement behavior is clear.
 - [ ] On Android, grant SAF access directly to `/storage/emulated/0/Penny`
-  (create the folder in a file manager first if needed); confirm manual and
-  weekly backups appear there and Penny cannot access the storage root.
+      (create the folder in a file manager first if needed); confirm manual and
+      weekly backups appear there and Penny cannot access the storage root.
 - [ ] Verify daily private backup retention, weekly public retention, and the
-  monthly manual-backup prompt when the public folder is unavailable.
+      monthly manual-backup prompt when the public folder is unavailable.
 - [ ] Confirm public backup files remain after uninstall, then reinstall and
-  verify Penny asks for the Penny-folder grant again. Daily private backups
-  are expected to be removed by uninstall.
+      verify Penny asks for the Penny-folder grant again. Daily private backups
+      are expected to be removed by uninstall.
 - [ ] Review app permissions, privacy notes, and the Android app label, icon,
-  and version shown to users.
+      and version shown to users.
 - [ ] Decide and add a project license before inviting redistribution. No
-  license is currently specified; do not assume that public GitHub visibility
-  grants permission to reuse the project.
+      license is currently specified; do not assume that public GitHub visibility
+      grants permission to reuse the project.
 - [ ] Prepare release notes and a tested user-facing download/instructions page.
 
 ## Build an Android release

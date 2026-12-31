@@ -31,9 +31,7 @@ export async function saveBackupToDevice() {
     folder = await BackupFolder.chooseDocumentsFolder();
     if (folder.cancelled) return null;
     if (!folder.configured)
-      throw new Error(
-        "Allow access to /storage/emulated/0/Penny to save backups.",
-      );
+      throw new Error("Allow access to /storage/emulated/0/Penny to save backups.");
   }
   const { data, json } = await backupJson();
   const result = await BackupFolder.writeBackup({
@@ -284,12 +282,9 @@ export async function runAutoBackup() {
     publicBackupAvailable = folder.configured;
     if (publicBackupAvailable) {
       const lastWeeklyAt = await getMeta("lastWeeklyAt");
-      const lastWeeklyTime = lastWeeklyAt
-        ? new Date(lastWeeklyAt).getTime()
-        : NaN;
+      const lastWeeklyTime = lastWeeklyAt ? new Date(lastWeeklyAt).getTime() : NaN;
       const weeklyDue =
-        !Number.isFinite(lastWeeklyTime) ||
-        Date.now() - lastWeeklyTime >= WEEK_MS;
+        !Number.isFinite(lastWeeklyTime) || Date.now() - lastWeeklyTime >= WEEK_MS;
       if (weeklyDue) {
         await BackupFolder.writeBackup({
           name: `${WEEKLY_PREFIX}${timestamp()}.json`,
@@ -308,10 +303,7 @@ export async function runAutoBackup() {
     }
   } catch (error) {
     publicBackupAvailable = false;
-    await setMeta(
-      "lastWeeklyError",
-      error?.message ?? "Weekly public backup failed.",
-    );
+    await setMeta("lastWeeklyError", error?.message ?? "Weekly public backup failed.");
   }
 
   if (!publicBackupAvailable)

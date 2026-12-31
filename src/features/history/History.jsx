@@ -74,11 +74,9 @@ export default function History({
 
   // shareMinor = the part of each expense that matches the category filter
   // (a receipt only contributes its matching items), so filtered totals add up.
-  const visibleRows =
-    invalidRange || requestPending || error ? [] : rows;
+  const visibleRows = invalidRange || requestPending || error ? [] : rows;
   const totals = summarizeTransactions(visibleRows);
-  const filtered =
-    f.from || f.to || f.categoryId || f.search || f.type !== "all";
+  const filtered = f.from || f.to || f.categoryId || f.search || f.type !== "all";
   const period =
     f.from && f.to
       ? `${formatDate(f.from)} → ${formatDate(f.to)}`
@@ -178,62 +176,71 @@ export default function History({
       )}
 
       {requestPending ? (
-        <p className="muted" role="status">Loading transactions…</p>
-      ) : !invalidRange && !error && (
-        <>
-          <section className="history-summary" aria-label="Filtered totals">
-            <div className="history-net">
-              <span>Net</span>
-              <strong>{formatAmount(totals.net)}</strong>
-            </div>
-            <div className="history-totals">
-              <span>Income <strong>{formatAmount(totals.income)}</strong></span>
-              <span>Expenses <strong>{formatAmount(totals.expenses)}</strong></span>
-              <span>
-                {visibleRows.length} transaction{visibleRows.length === 1 ? "" : "s"}
-              </span>
-            </div>
-            <p className="summary-period">{period}</p>
-          </section>
-          {visibleRows.length === 0 ? (
-            <Empty
-              title={filtered ? "No matches" : "No expenses yet"}
-              hint={
-                filtered
-                  ? "Try loosening the filters."
-                  : "Tap + to record your first expense."
-              }
-            />
-          ) : (
-            <div className="day-list">
-              {[...groups.entries()].map(([date, rows]) => {
-                const dayTotals = summarizeTransactions(rows);
-                return (
-                  <section className="card" key={date}>
-                    <div className="day-head">
-                      <strong>{formatDate(date)}</strong>
-                      <span>
-                        Income {formatAmount(dayTotals.income)} · Expenses{" "}
-                        {formatAmount(dayTotals.expenses)} · Net{" "}
-                        {formatAmount(dayTotals.net)}
-                      </span>
-                    </div>
-                    <ul className="list">
-                      {rows.map((x, i) => (
-                        <TransactionRow
-                          key={`${x.type}-${x.id}`}
-                          x={x}
-                          i={i}
-                          onClick={onEdit}
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-            </div>
-          )}
-        </>
+        <p className="muted" role="status">
+          Loading transactions…
+        </p>
+      ) : (
+        !invalidRange &&
+        !error && (
+          <>
+            <section className="history-summary" aria-label="Filtered totals">
+              <div className="history-net">
+                <span>Net</span>
+                <strong>{formatAmount(totals.net)}</strong>
+              </div>
+              <div className="history-totals">
+                <span>
+                  Income <strong>{formatAmount(totals.income)}</strong>
+                </span>
+                <span>
+                  Expenses <strong>{formatAmount(totals.expenses)}</strong>
+                </span>
+                <span>
+                  {visibleRows.length} transaction{visibleRows.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <p className="summary-period">{period}</p>
+            </section>
+            {visibleRows.length === 0 ? (
+              <Empty
+                title={filtered ? "No matches" : "No expenses yet"}
+                hint={
+                  filtered
+                    ? "Try loosening the filters."
+                    : "Tap + to record your first expense."
+                }
+              />
+            ) : (
+              <div className="day-list">
+                {[...groups.entries()].map(([date, rows]) => {
+                  const dayTotals = summarizeTransactions(rows);
+                  return (
+                    <section className="card" key={date}>
+                      <div className="day-head">
+                        <strong>{formatDate(date)}</strong>
+                        <span>
+                          Income {formatAmount(dayTotals.income)} · Expenses{" "}
+                          {formatAmount(dayTotals.expenses)} · Net{" "}
+                          {formatAmount(dayTotals.net)}
+                        </span>
+                      </div>
+                      <ul className="list">
+                        {rows.map((x, i) => (
+                          <TransactionRow
+                            key={`${x.type}-${x.id}`}
+                            x={x}
+                            i={i}
+                            onClick={onEdit}
+                          />
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )
       )}
     </>
   );

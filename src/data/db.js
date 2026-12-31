@@ -1,6 +1,13 @@
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { CURRENCY, CATEGORIES } from "../shared/config";
-import { monthRange, isRealDate, lineTotal, MAX_AMOUNT_MINOR, addDays, todayLocal } from "../shared/money";
+import {
+  monthRange,
+  isRealDate,
+  lineTotal,
+  MAX_AMOUNT_MINOR,
+  addDays,
+  todayLocal,
+} from "../shared/money";
 import { primaryCategoryId } from "../domain/receipt";
 
 const sqlite = new SQLiteConnection(CapacitorSQLite);
@@ -138,13 +145,7 @@ async function initializeDb() {
   try {
     connection = await sqlite.retrieveConnection("penny", false);
   } catch {
-    connection = await sqlite.createConnection(
-      "penny",
-      false,
-      "no-encryption",
-      1,
-      false,
-    );
+    connection = await sqlite.createConnection("penny", false, "no-encryption", 1, false);
   }
 
   if (typeof connection.isDBOpen === "function") {
@@ -162,9 +163,7 @@ async function initializeDb() {
   }
 
   for (const name of CATEGORIES) {
-    await connection.run("INSERT OR IGNORE INTO categories (name) VALUES (?)", [
-      name,
-    ]);
+    await connection.run("INSERT OR IGNORE INTO categories (name) VALUES (?)", [name]);
   }
   db = connection;
 }
@@ -182,9 +181,7 @@ function validate({ description, amountMinor, categoryId, date }) {
 }
 
 export async function getMeta(key) {
-  const row = (
-    await db.query("SELECT value FROM meta WHERE key = ?", [key])
-  ).values?.[0];
+  const row = (await db.query("SELECT value FROM meta WHERE key = ?", [key])).values?.[0];
   return row?.value ?? null;
 }
 
@@ -207,8 +204,7 @@ function buildReceipt({ title, date, items }) {
   const lines = items.map((it, i) => {
     const at = `Item ${i + 1}`;
     if (!it.name?.trim()) throw new Error(`${at}: name is required.`);
-    if (!Number.isInteger(it.categoryId))
-      throw new Error(`${at}: choose a category.`);
+    if (!Number.isInteger(it.categoryId)) throw new Error(`${at}: choose a category.`);
     if (
       !Number.isSafeInteger(it.unitPriceMinor) ||
       it.unitPriceMinor <= 0 ||
@@ -218,10 +214,8 @@ function buildReceipt({ title, date, items }) {
     if (!Number.isInteger(it.quantityMilli) || it.quantityMilli <= 0)
       throw new Error(`${at}: quantity must be greater than zero.`);
     const lineTotalMinor = lineTotal(it.unitPriceMinor, it.quantityMilli);
-    if (lineTotalMinor === null)
-      throw new Error(`${at}: total is too large.`);
-    if (lineTotalMinor <= 0)
-      throw new Error(`${at}: total is too small.`);
+    if (lineTotalMinor === null) throw new Error(`${at}: total is too large.`);
+    if (lineTotalMinor <= 0) throw new Error(`${at}: total is too small.`);
     return {
       name: it.name.trim(),
       categoryId: it.categoryId,
@@ -305,13 +299,7 @@ export async function addPreset(p) {
     `INSERT INTO presets
       (label, category_id, unit_price_minor, quantity_milli, position)
      VALUES (?, ?, ?, ?, ?)`,
-    [
-      p.label.trim(),
-      p.categoryId,
-      p.unitPriceMinor ?? null,
-      p.quantityMilli,
-      pos,
-    ],
+    [p.label.trim(), p.categoryId, p.unitPriceMinor ?? null, p.quantityMilli, pos],
   );
 }
 
@@ -331,22 +319,14 @@ export async function updatePreset(id, p) {
     `UPDATE presets SET label = ?, category_id = ?,
        unit_price_minor = ?, quantity_milli = ?
      WHERE id = ?`,
-    [
-      p.label.trim(),
-      p.categoryId,
-      p.unitPriceMinor ?? null,
-      p.quantityMilli,
-      id,
-    ],
+    [p.label.trim(), p.categoryId, p.unitPriceMinor ?? null, p.quantityMilli, id],
   );
   if (!r.changes?.changes) throw new Error("Preset not found.");
 }
 
 export async function deletePreset(id) {
   await db.executeSet(
-    [
-      { statement: "DELETE FROM presets WHERE id = ?", values: [id] },
-    ],
+    [{ statement: "DELETE FROM presets WHERE id = ?", values: [id] }],
     true,
   );
 }
@@ -471,10 +451,7 @@ export async function addReceipt(r) {
 export async function updateReceipt(id, r) {
   const { lines, total, headerCategoryId } = buildReceipt(r);
   const exists = (
-    await db.query(
-      "SELECT 1 AS ok FROM expenses WHERE id = ? AND kind = 'receipt'",
-      [id],
-    )
+    await db.query("SELECT 1 AS ok FROM expenses WHERE id = ? AND kind = 'receipt'", [id])
   ).values;
   if (!exists?.length) throw new Error("Receipt not found.");
   await db.executeSet(
@@ -532,13 +509,7 @@ const like = (s) => `%${s.trim().replace(/[\\%_]/g, "\\$&")}%`;
 // Each row has `amountMinor` (the whole expense) and `shareMinor` (the part
 // that matches the category filter: whole amount for simple expenses, only
 // the matching items for a receipt). Sum `shareMinor` for filtered totals.
-export async function listExpenses({
-  from,
-  to,
-  categoryId,
-  search,
-  limit,
-} = {}) {
+export async function listExpenses({ from, to, categoryId, search, limit } = {}) {
   const where = [];
   const args = [];
   const selectArgs = [];
@@ -592,21 +563,18 @@ export async function listExpenses({
 
 export async function getIncome(id) {
   return (
-    await db.query(
-      `SELECT id, description, amount_minor AS amountMinor,
+    (
+      await db.query(
+        `SELECT id, description, amount_minor AS amountMinor,
               source, income_date AS date, notes
        FROM income WHERE id = ?`,
-      [id],
-    )
-  ).values?.[0] ?? null;
+        [id],
+      )
+    ).values?.[0] ?? null
+  );
 }
 
-export async function listIncome({
-  from,
-  to,
-  search,
-  limit,
-} = {}) {
+export async function listIncome({ from, to, search, limit } = {}) {
   const where = [];
   const args = [];
   if (from) {
@@ -658,7 +626,12 @@ export async function listTransactions({
   const combined = [
     ...expenseRows.map((x) => ({ ...x, type: "expense" })),
     ...incomeRows,
-  ].sort((a, b) => b.date.localeCompare(a.date) || String(b.type).localeCompare(String(a.type)) || b.id - a.id);
+  ].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      String(b.type).localeCompare(String(a.type)) ||
+      b.id - a.id,
+  );
   return limit ? combined.slice(0, limit) : combined;
 }
 
@@ -743,39 +716,36 @@ function addRecurringDate(current, frequency, anchorDate) {
   const [y, m] = current.split("-").map(Number);
   const anchorDay = Number(anchorDate.slice(-2));
   const next = new Date(Date.UTC(y, m, 1));
-  return clampMonthlyDate(
-    next.getUTCFullYear(),
-    next.getUTCMonth() + 1,
-    anchorDay,
-  );
+  return clampMonthlyDate(next.getUTCFullYear(), next.getUTCMonth() + 1, anchorDay);
 }
 
 function validateRecurring(r) {
   if (!r.title?.trim()) throw new Error("Title is required.");
   if (!["expense", "income"].includes(r.kind))
     throw new Error("Choose a recurring type.");
-  if (!["auto", "ask"].includes(r.mode))
-    throw new Error("Choose an auto or ask mode.");
+  if (!["auto", "ask"].includes(r.mode)) throw new Error("Choose an auto or ask mode.");
   if (!["weekly", "monthly", "yearly"].includes(r.frequency))
     throw new Error("Choose a frequency.");
   if (!isRealDate(r.anchorDate) || !isRealDate(r.nextDue))
     throw new Error("Date is invalid.");
-  if (r.mode === "auto" && (
-    !Number.isSafeInteger(r.amountMinor) ||
-    r.amountMinor <= 0 ||
-    r.amountMinor > MAX_AMOUNT_MINOR
-  ))
+  if (
+    r.mode === "auto" &&
+    (!Number.isSafeInteger(r.amountMinor) ||
+      r.amountMinor <= 0 ||
+      r.amountMinor > MAX_AMOUNT_MINOR)
+  )
     throw new Error("Amount must be greater than zero.");
-  if (r.mode === "ask" && r.defaultAmountMinor != null && (
-    !Number.isSafeInteger(r.defaultAmountMinor) ||
-    r.defaultAmountMinor <= 0 ||
-    r.defaultAmountMinor > MAX_AMOUNT_MINOR
-  ))
+  if (
+    r.mode === "ask" &&
+    r.defaultAmountMinor != null &&
+    (!Number.isSafeInteger(r.defaultAmountMinor) ||
+      r.defaultAmountMinor <= 0 ||
+      r.defaultAmountMinor > MAX_AMOUNT_MINOR)
+  )
     throw new Error("Default amount must be greater than zero.");
   if (r.kind === "expense" && !Number.isInteger(r.categoryId))
     throw new Error("Choose a category.");
-  if (r.kind === "income" && !r.source?.trim())
-    throw new Error("Choose a source.");
+  if (r.kind === "income" && !r.source?.trim()) throw new Error("Choose a source.");
   if (!Number.isInteger(r.remindDaysBefore) || r.remindDaysBefore < 0)
     throw new Error("Reminder days are invalid.");
 }
@@ -810,7 +780,7 @@ export async function addRecurring(r) {
       r.kind,
       r.title.trim(),
       r.mode === "auto" ? r.amountMinor : null,
-      r.mode === "ask" ? r.defaultAmountMinor ?? null : null,
+      r.mode === "ask" ? (r.defaultAmountMinor ?? null) : null,
       r.kind === "expense" ? r.categoryId : null,
       r.kind === "income" ? r.source.trim() : null,
       r.mode,
@@ -834,7 +804,7 @@ export async function updateRecurring(id, r) {
       r.kind,
       r.title.trim(),
       r.mode === "auto" ? r.amountMinor : null,
-      r.mode === "ask" ? r.defaultAmountMinor ?? null : null,
+      r.mode === "ask" ? (r.defaultAmountMinor ?? null) : null,
       r.kind === "expense" ? r.categoryId : null,
       r.kind === "income" ? r.source.trim() : null,
       r.mode,
@@ -933,7 +903,11 @@ export async function skipRecurring(id) {
 }
 
 export async function postRecurringAsk(id, amountMinor) {
-  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || amountMinor > MAX_AMOUNT_MINOR)
+  if (
+    !Number.isSafeInteger(amountMinor) ||
+    amountMinor <= 0 ||
+    amountMinor > MAX_AMOUNT_MINOR
+  )
     throw new Error("Amount must be greater than zero.");
   const r = (
     await db.query(
@@ -967,8 +941,7 @@ export async function postRecurringAsk(id, amountMinor) {
 }
 
 export async function postRecurringEarly(id, paidDate = todayLocal()) {
-  if (!isRealDate(paidDate))
-    throw new Error("Enter a valid payment date.");
+  if (!isRealDate(paidDate)) throw new Error("Enter a valid payment date.");
   const r = (
     await db.query(
       `SELECT * FROM recurring
@@ -1095,8 +1068,7 @@ export async function importAll(data) {
   const version = Object.hasOwn(data, "version") ? data.version : 1;
   if (!Number.isInteger(version) || version < 1)
     throw new Error("This backup has an invalid version.");
-  if (version > 6)
-    throw new Error("This backup was made by a newer version of Penny.");
+  if (version > 6) throw new Error("This backup was made by a newer version of Penny.");
   if (version >= 3 && !Array.isArray(data.income))
     throw new Error("This backup is missing income data.");
   if (version === 4 && !Array.isArray(data.presets))
@@ -1129,8 +1101,7 @@ export async function importAll(data) {
             quantityMilli: it.quantityMilli,
           })),
         });
-        if (total !== x.amountMinor)
-          throw new Error("total does not match its items.");
+        if (total !== x.amountMinor) throw new Error("total does not match its items.");
         set.push({
           statement: `INSERT INTO expenses
             (id, description, amount_minor, category_id, expense_date, kind, notes, created_at)
@@ -1169,7 +1140,6 @@ export async function importAll(data) {
           ],
         });
       }
-
     } catch (e) {
       throw new Error(`Row ${i + 1}: ${e.message}`, { cause: e });
     }
@@ -1193,8 +1163,7 @@ export async function importAll(data) {
             x.source.trim(),
             x.date,
             x.notes?.trim() || null,
-            x.createdAt ??
-              new Date().toISOString().slice(0, 19).replace("T", " "),
+            x.createdAt ?? new Date().toISOString().slice(0, 19).replace("T", " "),
           ],
         });
       } catch (e) {
@@ -1222,10 +1191,8 @@ export async function importAll(data) {
   if (version >= 5) {
     for (const [i, x] of data.recurring.entries()) {
       try {
-        const categoryId =
-          x.kind === "expense" ? byName.get(x.category) : null;
-        if (x.kind === "expense" && !categoryId)
-          throw new Error("category is invalid.");
+        const categoryId = x.kind === "expense" ? byName.get(x.category) : null;
+        if (x.kind === "expense" && !categoryId) throw new Error("category is invalid.");
         validateRecurring({
           title: x.title,
           kind: x.kind,
@@ -1249,7 +1216,7 @@ export async function importAll(data) {
             x.kind,
             x.title.trim(),
             x.mode === "auto" ? x.amountMinor : null,
-            x.mode === "ask" ? x.defaultAmountMinor ?? null : null,
+            x.mode === "ask" ? (x.defaultAmountMinor ?? null) : null,
             categoryId,
             x.kind === "income" ? x.source.trim() : null,
             x.mode,

@@ -5,12 +5,7 @@ import { CURRENCY, INCOME_SOURCES } from "../../shared/config";
 import { success, warn } from "../../shared/haptics";
 import { useModalFocus } from "../../shared/useModalFocus";
 
-export default function IncomeSheet({
-  income,
-  onClose,
-  onSaved,
-  onRegisterBackHandler,
-}) {
+export default function IncomeSheet({ income, onClose, onSaved, onRegisterBackHandler }) {
   const initialAmount = income
     ? (income.amountMinor / CURRENCY.minorPerMajor).toFixed(2)
     : "";
@@ -75,10 +70,7 @@ export default function IncomeSheet({
     : Boolean(f.description.trim() || f.amount.trim() || f.notes.trim());
 
   const requestClose = useCallback(() => {
-    if (
-      dirty &&
-      !window.confirm("Discard this income? Your changes won't be saved.")
-    )
+    if (dirty && !window.confirm("Discard this income? Your changes won't be saved."))
       return;
     dismiss(onClose);
   }, [dirty, dismiss, onClose]);
@@ -110,9 +102,7 @@ export default function IncomeSheet({
       notes: f.notes,
     };
     try {
-      income
-        ? await updateIncome(income.id, payload)
-        : await addIncome(payload);
+      income ? await updateIncome(income.id, payload) : await addIncome(payload);
       success();
       dismiss(() => onSaved(income ? "Changes saved" : "Income added"));
     } catch (err) {
@@ -153,10 +143,7 @@ export default function IncomeSheet({
   }
 
   return (
-    <div
-      className={`backdrop ${closing ? "closing" : ""}`}
-      onClick={requestClose}
-    >
+    <div className={`backdrop ${closing ? "closing" : ""}`} onClick={requestClose}>
       <form
         className="sheet"
         ref={dialogRef}
@@ -202,7 +189,9 @@ export default function IncomeSheet({
             ))}
           </datalist>
           {suggestionsError && (
-            <span className="muted" role="status">{suggestionsError}</span>
+            <span className="muted" role="status">
+              {suggestionsError}
+            </span>
           )}
         </label>
         <div className="two">
@@ -234,12 +223,7 @@ export default function IncomeSheet({
           {saving ? "Saving…" : income ? "Save changes" : "Add income"}
         </button>
         {income && (
-          <button
-            className="btn danger"
-            type="button"
-            onClick={remove}
-            disabled={saving}
-          >
+          <button className="btn danger" type="button" onClick={remove} disabled={saving}>
             {saving ? "Deleting…" : "Delete"}
           </button>
         )}

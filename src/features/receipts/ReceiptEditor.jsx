@@ -58,8 +58,7 @@ export default function ReceiptEditor({
   const [loadRetry, setLoadRetry] = useState(0);
   const [loadResult, setLoadResult] = useState(null);
   const requestKey = `${id}:${loadRetry}`;
-  const currentLoadResult =
-    loadResult?.requestKey === requestKey ? loadResult : null;
+  const currentLoadResult = loadResult?.requestKey === requestKey ? loadResult : null;
   const loadError = currentLoadResult?.error ?? "";
   const loadMissing = currentLoadResult?.missing ?? false;
   const [showErrors, setShowErrors] = useState(false);
@@ -136,9 +135,7 @@ export default function ReceiptEditor({
     };
     update((d) => {
       const onlyBlank =
-        d.items.length === 1 &&
-        !d.items[0].name.trim() &&
-        !d.items[0].price.trim();
+        d.items.length === 1 && !d.items[0].name.trim() && !d.items[0].price.trim();
       return {
         ...d,
         items: onlyBlank ? [item] : [...d.items, item],
@@ -162,10 +159,7 @@ export default function ReceiptEditor({
   const dirty = draft && snapshot(draft) !== state.base;
 
   const requestClose = useCallback(() => {
-    if (
-      dirty &&
-      !window.confirm("Discard this receipt? Your changes won't be saved.")
-    )
+    if (dirty && !window.confirm("Discard this receipt? Your changes won't be saved."))
       return;
     dismiss(onClose);
   }, [dirty, dismiss, onClose]);
@@ -267,7 +261,9 @@ export default function ReceiptEditor({
         <div className="screen-body">
           {loadError ? (
             <>
-              <p className="error" role="alert">{loadError}</p>
+              <p className="error" role="alert">
+                {loadError}
+              </p>
               <button
                 type="button"
                 className="btn ghost"
@@ -277,9 +273,13 @@ export default function ReceiptEditor({
               </button>
             </>
           ) : loadMissing ? (
-            <p className="error" role="alert">This receipt no longer exists.</p>
+            <p className="error" role="alert">
+              This receipt no longer exists.
+            </p>
           ) : (
-            <p className="muted" role="status">Loading receipt…</p>
+            <p className="muted" role="status">
+              Loading receipt…
+            </p>
           )}
         </div>
       </div>
@@ -287,7 +287,8 @@ export default function ReceiptEditor({
   }
 
   const fieldErr = (msg, id) =>
-    showErrors && msg && (
+    showErrors &&
+    msg && (
       <p className="field-error" id={id}>
         {msg}
       </p>
@@ -370,11 +371,7 @@ export default function ReceiptEditor({
           const qty = parseQuantity(it.qty);
           const price = parseAmount(it.price);
           return (
-            <div
-              className="item-card"
-              key={it.key}
-              style={{ "--h": style.hue }}
-            >
+            <div className="item-card" key={it.key} style={{ "--h": style.hue }}>
               <div className="item-top">
                 <input
                   autoFocus={it.key === focusKey}
@@ -407,9 +404,7 @@ export default function ReceiptEditor({
                   Category
                   <select
                     value={it.categoryId}
-                    onChange={(e) =>
-                      setItem(it.key, { categoryId: e.target.value })
-                    }
+                    onChange={(e) => setItem(it.key, { categoryId: e.target.value })}
                   >
                     {cats.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -477,9 +472,7 @@ export default function ReceiptEditor({
                     : "Price × quantity"}
                 </span>
                 <strong>
-                  {row.lineTotalMinor !== null
-                    ? formatAmount(row.lineTotalMinor)
-                    : "—"}
+                  {row.lineTotalMinor !== null ? formatAmount(row.lineTotalMinor) : "—"}
                 </strong>
               </div>
             </div>
@@ -504,12 +497,7 @@ export default function ReceiptEditor({
         </button>
 
         {id && (
-          <button
-            type="button"
-            className="btn danger"
-            onClick={remove}
-            disabled={saving}
-          >
+          <button type="button" className="btn danger" onClick={remove} disabled={saving}>
             {saving ? "Deleting…" : "Delete receipt"}
           </button>
         )}

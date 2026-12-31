@@ -63,15 +63,15 @@ Decisions already made:
 dates and the last backed-up content hash. It is not exported.
 
 - [x] Settings actions: daily private backups, **Save to Backup** in public
-  `/storage/emulated/0/Penny`, and **Share backup**.
+      `/storage/emulated/0/Penny`, and **Share backup**.
 - [x] Daily private backups run on app start/resume and keep the newest 7.
 - [x] Weekly public backups use a custom Android SAF plugin, require a
-  user-granted Penny-folder tree, and keep the newest 5.
+      user-granted Penny-folder tree, and keep the newest 5.
 - [x] If weekly public backups are unavailable, ask about making a manual
-  backup monthly.
+      backup monthly.
 - [x] Backup failures do not prevent app startup and are surfaced to the user.
 - [x] Before restore, save a safety copy of current data. If that fails, do not
-  restore.
+      restore.
 - [x] Restore preview shows the file date and counts before confirming.
 
 Automatic backups only run while the app starts or resumes; they are not
@@ -135,7 +135,7 @@ on app open and after edits.
 - [x] Three missed months create exactly three rows, and reopening creates none.
 - [x] The Dashboard card works with notifications denied.
 - [x] A fixed recurring payment can be recorded before its due date without
-  shifting the next scheduled occurrence.
+      shifting the next scheduled occurrence.
 
 ## Phase 5: polish
 

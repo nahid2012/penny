@@ -24,15 +24,9 @@ const draft = (items, over = {}) => ({
 
 describe("evaluateItem", () => {
   it("multiplies price by quantity, including decimals", () => {
-    expect(evaluateItem(item({ price: "45", qty: "3" })).lineTotalMinor).toBe(
-      13500,
-    );
-    expect(
-      evaluateItem(item({ price: "120", qty: "1.5" })).lineTotalMinor,
-    ).toBe(18000);
-    expect(
-      evaluateItem(item({ price: "19.99", qty: "1.5" })).lineTotalMinor,
-    ).toBe(2999);
+    expect(evaluateItem(item({ price: "45", qty: "3" })).lineTotalMinor).toBe(13500);
+    expect(evaluateItem(item({ price: "120", qty: "1.5" })).lineTotalMinor).toBe(18000);
+    expect(evaluateItem(item({ price: "19.99", qty: "1.5" })).lineTotalMinor).toBe(2999);
   });
   it("reports field errors", () => {
     const r = evaluateItem(item({ name: " ", price: "", qty: "0" }));
@@ -62,9 +56,7 @@ describe("evaluateReceipt", () => {
     );
     expect(r.ok).toBe(true);
     expect(r.totalMinor).toBe(13500 + 6025);
-    expect(r.value.items.reduce((s, i) => s + i.lineTotalMinor, 0)).toBe(
-      r.totalMinor,
-    );
+    expect(r.value.items.reduce((s, i) => s + i.lineTotalMinor, 0)).toBe(r.totalMinor);
   });
   it("needs a title, a real date and at least one item", () => {
     const r = evaluateReceipt(draft([], { title: " ", date: "2026-02-30" }));
@@ -73,14 +65,10 @@ describe("evaluateReceipt", () => {
     expect(r.value).toBeNull();
   });
   it("blocks saving when any item is invalid", () => {
-    expect(evaluateReceipt(draft([item(), item({ price: "x" })])).ok).toBe(
-      false,
-    );
+    expect(evaluateReceipt(draft([item(), item({ price: "x" })])).ok).toBe(false);
   });
   it("trims text and turns empty notes into null", () => {
-    const r = evaluateReceipt(
-      draft([item({ name: "  Rice " })], { notes: "  " }),
-    );
+    const r = evaluateReceipt(draft([item({ name: "  Rice " })], { notes: "  " }));
     expect(r.value.notes).toBeNull();
     expect(r.value.items[0].name).toBe("Rice");
   });

@@ -208,11 +208,7 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
     <>
       <h2 className="view-heading">Overview</h2>
       <div className="month-nav">
-        <button
-          type="button"
-          aria-label="Previous month"
-          onClick={() => changeMonth(-1)}
-        >
+        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>
           ‹
         </button>
 
@@ -225,18 +221,16 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
           }}
         />
 
-        <button
-          type="button"
-          aria-label="Next month"
-          onClick={() => changeMonth(1)}
-        >
+        <button type="button" aria-label="Next month" onClick={() => changeMonth(1)}>
           ›
         </button>
       </div>
 
       {summaryError && (
         <div>
-          <p className="error" role="alert">{summaryError}</p>
+          <p className="error" role="alert">
+            {summaryError}
+          </p>
           <button
             type="button"
             className="btn ghost small"
@@ -251,18 +245,28 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
       )}
 
       {!currentSummary && !summaryError && (
-        <p className="muted" role="status">Loading monthly summary…</p>
+        <p className="muted" role="status">
+          Loading monthly summary…
+        </p>
       )}
 
-      {(dueLoading || dueError || recurringError || recurringMessage || due.length > 0) && (
+      {(dueLoading ||
+        dueError ||
+        recurringError ||
+        recurringMessage ||
+        due.length > 0) && (
         <section className="card">
           <h3>Overdue and due in the next 7 days</h3>
           {dueLoading && (
-            <p className="muted" role="status">Loading recurring items…</p>
+            <p className="muted" role="status">
+              Loading recurring items…
+            </p>
           )}
           {dueError && (
             <div>
-              <p className="error" role="alert">{dueError}</p>
+              <p className="error" role="alert">
+                {dueError}
+              </p>
               <button
                 type="button"
                 className="btn ghost small"
@@ -277,10 +281,14 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
             </div>
           )}
           {recurringError && (
-            <p className="error" role="alert">{recurringError}</p>
+            <p className="error" role="alert">
+              {recurringError}
+            </p>
           )}
           {recurringMessage && (
-            <p className="ok" role="status">{recurringMessage}</p>
+            <p className="ok" role="status">
+              {recurringMessage}
+            </p>
           )}
           {due.map((item) => (
             <div className="due-row" key={item.id}>
@@ -298,9 +306,7 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
                         inputMode="decimal"
                         aria-invalid={Boolean(dueAmountErrors[item.id])}
                         aria-describedby={
-                          dueAmountErrors[item.id]
-                            ? `due-error-${item.id}`
-                            : undefined
+                          dueAmountErrors[item.id] ? `due-error-${item.id}` : undefined
                         }
                         placeholder="Amount"
                         value={dueAmounts[item.id] ?? ""}
@@ -343,8 +349,8 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
               ) : (
                 <>
                   <p className="muted">
-                    Fixed · posts automatically when Penny opens or resumes
-                    after the due date. It does not run while the app is closed.
+                    Fixed · posts automatically when Penny opens or resumes after the due
+                    date. It does not run while the app is closed.
                   </p>
                   <p className="muted">
                     {item.amountMinor != null
@@ -358,9 +364,7 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
                       disabled={payingEarlyId === item.id || dueLoading}
                       onClick={() => payEarly(item)}
                     >
-                      {payingEarlyId === item.id
-                        ? "Recording…"
-                        : "Record paid today"}
+                      {payingEarlyId === item.id ? "Recording…" : "Record paid today"}
                     </button>
                   )}
                 </>
@@ -405,13 +409,10 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
               {currentSummary.byCategory.length > 0 && (
                 <section className="card">
                   <h3>By category</h3>
-                  <p className="muted">
-                    Tap a category to see matching transactions.
-                  </p>
+                  <p className="muted">Tap a category to see matching transactions.</p>
 
                   {currentSummary.byCategory.map((c) => {
-                    const style =
-                      CATEGORY_STYLE[c.category] ?? CATEGORY_STYLE.Other;
+                    const style = CATEGORY_STYLE[c.category] ?? CATEGORY_STYLE.Other;
 
                     const percentage =
                       currentSummary.total > 0
@@ -451,10 +452,14 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
                 <h3>Recent</h3>
 
                 {recentFor.month !== month || recentFor.version !== version ? (
-                  <p className="muted" role="status">Loading recent transactions…</p>
+                  <p className="muted" role="status">
+                    Loading recent transactions…
+                  </p>
                 ) : recentError ? (
                   <>
-                    <p className="error" role="alert">{recentError}</p>
+                    <p className="error" role="alert">
+                      {recentError}
+                    </p>
                     <button
                       type="button"
                       className="btn ghost small"

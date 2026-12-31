@@ -25,15 +25,14 @@ export async function rescheduleNotifications() {
   const pending = await LocalNotifications.getPending();
   if (pending.notifications.length)
     await LocalNotifications.cancel({ notifications: pending.notifications });
-  const recurring = (await listRecurring()).filter(
-    (r) => r.active === 1,
-  );
+  const recurring = (await listRecurring()).filter((r) => r.active === 1);
   const notifications = recurring
     .map((r) => {
       const due = new Date(r.nextDue + "T09:00:00");
-      const remind = r.remindDaysBefore > 0
-        ? new Date(due.getTime() - r.remindDaysBefore * 24 * 60 * 60 * 1000)
-        : due;
+      const remind =
+        r.remindDaysBefore > 0
+          ? new Date(due.getTime() - r.remindDaysBefore * 24 * 60 * 60 * 1000)
+          : due;
       if (remind.getTime() <= Date.now()) return null;
       return {
         id: 1000 + r.id,

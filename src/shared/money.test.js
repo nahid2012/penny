@@ -19,17 +19,7 @@ describe("parseAmount", () => {
     expect(parseAmount("19.99")).toBe(1999);
   });
   it("rejects invalid input", () => {
-    for (const bad of [
-      "0",
-      "0.00",
-      "-5",
-      "abc",
-      "1.234",
-      "",
-      " ",
-      "1,000",
-      "1e3",
-    ])
+    for (const bad of ["0", "0.00", "-5", "abc", "1.234", "", " ", "1,000", "1e3"])
       expect(parseAmount(bad)).toBeNull();
   });
   it("rejects unsafe and unreasonably large amounts", () => {
@@ -46,17 +36,7 @@ describe("parseQuantity / formatQuantity", () => {
     expect(parseQuantity("0.001")).toBe(1);
   });
   it("rejects invalid input", () => {
-    for (const bad of [
-      "0",
-      "0.000",
-      "-1",
-      "abc",
-      "1.2345",
-      "",
-      "1,5",
-      "1e3",
-      "999999",
-    ])
+    for (const bad of ["0", "0.000", "-1", "abc", "1.2345", "", "1,5", "1e3", "999999"])
       expect(parseQuantity(bad)).toBeNull();
   });
   it("formats without trailing zeros", () => {
