@@ -1,0 +1,20 @@
+.first-run-actions {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: -8px 0 16px;
+}
+
+.first-run-actions p {
+  margin: 0;
+  text-align: center;
+}
+
+.recovery-link {
+  min-height: 44px;
+  border: 0;
+  padding: 8px;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+}

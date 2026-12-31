@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+www/
+
+# Capacitor generated files
+android/app/src/main/assets/
+android/.gradle/
+android/build/
+android/app/build/
+ios/App/Pods/
+
+# Test coverage
+coverage/
+
+# Lock files
+*.lock
+
+# Generated files
+*.min.js
+*.min.css
+
+# Environment files
+.env
+.env.*
+
+# Logs
+*.log

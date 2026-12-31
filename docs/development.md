@@ -15,14 +15,14 @@ npm ci
 
 ## Common commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the Vite web development server. |
-| `npm run lint` | Run ESLint over the project. |
-| `npm test` | Run the Vitest suite once. |
-| `npm run build` | Build the web assets into `dist/`. |
+| Command                | Purpose                                                        |
+| ---------------------- | -------------------------------------------------------------- |
+| `npm run dev`          | Start the Vite web development server.                         |
+| `npm run lint`         | Run ESLint over the project.                                   |
+| `npm test`             | Run the Vitest suite once.                                     |
+| `npm run build`        | Build the web assets into `dist/`.                             |
 | `npx cap sync android` | Copy web assets and synchronize Capacitor plugins for Android. |
-| `npx cap open android` | Open the Android project in Android Studio. |
+| `npx cap open android` | Open the Android project in Android Studio.                    |
 
 To run on Android, build the web assets and synchronize before opening or
 building the native project:
@@ -40,15 +40,17 @@ behavior on Android as well.
 
 ## Project map
 
-| Path | Responsibility |
-| --- | --- |
-| `src/App.jsx` | App shell, navigation, database startup, and modal routing. |
-| `src/db.js` | SQLite initialization, migrations, validation, queries, and backup import/export. |
-| `src/money.js` | Currency parsing/formatting, date helpers, and integer receipt arithmetic. |
-| `src/receipt.js` | Receipt draft validation and category aggregation. |
-| `src/*.test.js` | Unit and SQLite integration tests. |
-| `android/` | Capacitor Android application and Gradle project. |
-| `capacitor.config.json` | Capacitor application ID, name, and web asset directory. |
+| Path                               | Responsibility                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `src/main.jsx` / `src/app/App.jsx` | App entry point, shell, navigation, database startup, and modal routing.                               |
+| `src/features/`                    | Dashboard, History, Settings, transaction forms, and receipt screens.                                  |
+| `src/data/db.js`                   | SQLite initialization, migrations, recurring schedules, validation, queries, and backup import/export. |
+| `src/shared/`                      | Reusable UI, currency/date helpers, configuration, and hooks.                                          |
+| `src/domain/receipt.js`            | Receipt draft validation and category aggregation.                                                     |
+| `src/services/`                    | Backup tiers, Android SAF bridge, and notification integrations.                                       |
+| `src/**/*.test.js`                 | Unit and SQLite integration tests, including recurring payment and backup behavior.                    |
+| `android/`                         | Capacitor Android app, Gradle project, and the SAF `BackupFolderPlugin`.                               |
+| `capacitor.config.json`            | Capacitor application ID, name, and web asset directory.                                               |
 
 ## Before opening a pull request
 

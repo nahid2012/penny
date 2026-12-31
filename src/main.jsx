@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { defineCustomElements } from "jeep-sqlite-current-sqljs/loader";
 
-import App from "./App.jsx";
+import App from "./app/App.jsx";
 
 async function bootstrap() {
   if (Capacitor.getPlatform() === "web") {
