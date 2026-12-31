@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App as CapacitorApp } from "@capacitor/app";
-import { initDb, listCategories, listPresets, catchUpRecurring } from "../data/db";
+import {
+  initDb,
+  listCategories,
+  listPresets,
+  catchUpRecurring,
+} from "../data/db";
 import Dashboard from "../features/dashboard/Dashboard";
 import History from "../features/history/History";
 import Settings from "../features/settings/Settings";
@@ -58,7 +63,7 @@ export default function App() {
     if (
       result.manualBackupReminderDue &&
       window.confirm(
-        "Penny could not make a weekly backup in Documents/Penny. Make a manual backup now?",
+        "Penny could not make a weekly backup in /sdcard/Penny. Make a manual backup now?",
       )
     ) {
       try {
@@ -173,7 +178,9 @@ export default function App() {
       <main className="boot">
         {error ? (
           <>
-            <p className="error" role="alert">{error}</p>
+            <p className="error" role="alert">
+              {error}
+            </p>
             <button
               type="button"
               className="btn primary"
@@ -251,11 +258,7 @@ export default function App() {
           />
         )}
         {tab === "settings" && (
-          <Settings
-            cats={cats}
-            presets={presets}
-            onChanged={changed}
-          />
+          <Settings cats={cats} presets={presets} onChanged={changed} />
         )}
       </main>
 
@@ -311,7 +314,9 @@ export default function App() {
                   changed();
                   showToast("Deletion undone.");
                 } catch (error) {
-                  showToast(`Undo failed: ${error.message || "Could not restore the item."}`);
+                  showToast(
+                    `Undo failed: ${error.message || "Could not restore the item."}`,
+                  );
                 }
               }}
             >
