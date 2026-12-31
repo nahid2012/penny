@@ -31,7 +31,9 @@ export async function saveBackupToDevice() {
     folder = await BackupFolder.chooseDocumentsFolder();
     if (folder.cancelled) return null;
     if (!folder.configured)
-      throw new Error("Allow access to /storage/emulated/0/Penny to save backups.");
+      throw new Error(
+        "Allow access to /storage/emulated/0/Penny to save backups.",
+      );
   }
   const { data, json } = await backupJson();
   const result = await BackupFolder.writeBackup({
@@ -56,16 +58,15 @@ export async function getBackupStatus() {
     lastWeeklyAt,
     lastWeeklyError,
     lastManualBackupAt,
-  ] =
-    await Promise.all([
-      getMeta("lastSharedAt"),
-      getMeta("lastSavedAt"),
-      getMeta("lastDailyAt"),
-      getMeta("lastDailyError"),
-      getMeta("lastWeeklyAt"),
-      getMeta("lastWeeklyError"),
-      getMeta("lastManualBackupAt"),
-    ]);
+  ] = await Promise.all([
+    getMeta("lastSharedAt"),
+    getMeta("lastSavedAt"),
+    getMeta("lastDailyAt"),
+    getMeta("lastDailyError"),
+    getMeta("lastWeeklyAt"),
+    getMeta("lastWeeklyError"),
+    getMeta("lastManualBackupAt"),
+  ]);
   const folder = await BackupFolder.getDocumentsFolder();
   return {
     lastShared,
@@ -80,8 +81,7 @@ export async function getBackupStatus() {
 }
 
 export const getBackupFolder = () => BackupFolder.getDocumentsFolder();
-export const chooseBackupFolder = () =>
-  BackupFolder.chooseDocumentsFolder();
+export const chooseBackupFolder = () => BackupFolder.chooseDocumentsFolder();
 
 export async function shareBackup() {
   const { data, json } = await backupJson();
@@ -148,17 +148,13 @@ async function safetyCopy() {
 }
 
 export async function getSafetyBackups() {
-  await Filesystem.mkdir({
-    path: PRIVATE_BACKUP_DIRECTORY,
-    directory: Directory.Data,
-    recursive: true,
-  });
   const { files } = await Filesystem.readdir({
     path: PRIVATE_BACKUP_DIRECTORY,
     directory: Directory.Data,
   });
+
   return files
-    .map((file) => typeof file === "string" ? file : file.name)
+    .map((file) => (typeof file === "string" ? file : file.name))
     .filter((name) => name?.startsWith(SAFETY_PREFIX) && name.endsWith(".json"))
     .sort()
     .reverse();
@@ -176,7 +172,9 @@ export async function restoreSafetyBackup(name) {
   try {
     data = JSON.parse(result.data);
   } catch (error) {
-    throw new Error("The pre-restore backup is not valid JSON.", { cause: error });
+    throw new Error("The pre-restore backup is not valid JSON.", {
+      cause: error,
+    });
   }
   parseBackupPreview(data);
   return restoreFromFile(data);
@@ -197,7 +195,9 @@ export async function restoreFromFile(fileOrData) {
       error?.message?.startsWith("Row ") ||
       error?.message?.startsWith("Income row ")
     ) {
-      throw new Error("This file is not a valid Penny backup.", { cause: error });
+      throw new Error("This file is not a valid Penny backup.", {
+        cause: error,
+      });
     }
     throw error;
   }
@@ -209,7 +209,7 @@ async function prunePrivateBackups(prefix, keep) {
     directory: Directory.Data,
   });
   const names = files.files
-    .map((file) => typeof file === "string" ? file : file.name)
+    .map((file) => (typeof file === "string" ? file : file.name))
     .filter((name) => name?.startsWith(prefix))
     .sort()
     .reverse();
@@ -242,10 +242,7 @@ async function manualBackupReminderDue() {
     .map((value) => new Date(value).getTime())
     .filter(Number.isFinite)
     .sort((a, b) => b - a)[0];
-  if (
-    latest !== undefined &&
-    Date.now() - latest < MANUAL_REMINDER_INTERVAL_MS
-  )
+  if (latest !== undefined && Date.now() - latest < MANUAL_REMINDER_INTERVAL_MS)
     return false;
   await setMeta("lastManualPromptAt", new Date().toISOString());
   return true;
