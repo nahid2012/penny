@@ -635,6 +635,16 @@ export async function listTransactions({
   return limit ? combined.slice(0, limit) : combined;
 }
 
+export async function hasTransactions() {
+  const row = (
+    await db.query(
+      `SELECT EXISTS (SELECT 1 FROM expenses)
+       OR EXISTS (SELECT 1 FROM income) AS has_transactions`,
+    )
+  ).values?.[0];
+  return Boolean(row?.has_transactions);
+}
+
 export async function monthSummary(ym) {
   const { from, to } = monthRange(ym);
   const total = (

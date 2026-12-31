@@ -16,6 +16,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -75,9 +77,7 @@ public class BackupFolderPlugin extends Plugin {
                 )
         ) {
             call.reject(
-                "Select " +
-                    BACKUP_LOCATION +
-                    "; if it is missing, create the Penny folder in Files and retry."
+                "Select the Penny folder in internal storage; if it is missing, create the Penny folder in Files and retry."
             );
             return;
         }
@@ -101,7 +101,8 @@ public class BackupFolderPlugin extends Plugin {
             call.resolve(folderStatus(true));
         } catch (Exception error) {
             call.reject(
-                "Could not access " + BACKUP_LOCATION + ": " + error.getMessage()
+                "Could not access the Penny folder in internal storage: " +
+                    error.getMessage()
             );
         }
     }
@@ -121,7 +122,8 @@ public class BackupFolderPlugin extends Plugin {
             call.resolve(folderStatus(available));
         } catch (Exception error) {
             call.reject(
-                "Could not access " + BACKUP_LOCATION + ": " + error.getMessage()
+                "Could not access the Penny folder in internal storage: " +
+                    error.getMessage()
             );
         }
     }
@@ -196,7 +198,7 @@ public class BackupFolderPlugin extends Plugin {
             ) {
                 if (cursor == null) {
                     throw new IllegalStateException(
-                        "Could not list " + BACKUP_LOCATION + "."
+                        "Could not list the Penny folder in internal storage."
                     );
                 }
                 int nameColumn = cursor.getColumnIndexOrThrow(
@@ -221,6 +223,50 @@ public class BackupFolderPlugin extends Plugin {
             call.resolve(response);
         } catch (Exception error) {
             call.reject("Could not list public backups: " + error.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void readBackup(PluginCall call) {
+        String name = call.getString("name");
+        if (!isSafeBackupName(name)) {
+            call.reject("A valid backup filename is required.");
+            return;
+        }
+
+        try {
+            Uri treeUri = requireTreeUri();
+            Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri,
+                BACKUP_FOLDER_ID
+            );
+            Uri fileUri = findChild(treeUri, childrenUri, name, MIME_JSON);
+            if (fileUri == null) {
+                throw new IllegalStateException("The selected backup is no longer available.");
+            }
+            try (
+                InputStream input = getContext()
+                    .getContentResolver()
+                    .openInputStream(fileUri);
+                ByteArrayOutputStream output = new ByteArrayOutputStream()
+            ) {
+                if (input == null) {
+                    throw new IllegalStateException("Could not open the selected backup.");
+                }
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                }
+                JSObject response = new JSObject();
+                response.put(
+                    "data",
+                    new String(output.toByteArray(), StandardCharsets.UTF_8)
+                );
+                call.resolve(response);
+            }
+        } catch (Exception error) {
+            call.reject("Could not read public backup: " + error.getMessage());
         }
     }
 
@@ -322,7 +368,7 @@ public class BackupFolderPlugin extends Plugin {
         ) {
             preferences().edit().remove(TREE_URI).apply();
             throw new IllegalStateException(
-                "Allow access to " + BACKUP_LOCATION + " to save backups."
+                "Allow access to the Penny folder in internal storage to save backups."
             );
         }
         return treeUri;

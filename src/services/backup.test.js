@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   chooseDocumentsFolder: vi.fn(),
   writeBackup: vi.fn(),
   listBackups: vi.fn(),
+  readBackup: vi.fn(),
   deleteBackup: vi.fn(),
 }));
 
@@ -51,13 +52,16 @@ vi.mock("./backup-folder", () => ({
     chooseDocumentsFolder: mocks.chooseDocumentsFolder,
     writeBackup: mocks.writeBackup,
     listBackups: mocks.listBackups,
+    readBackup: mocks.readBackup,
     deleteBackup: mocks.deleteBackup,
   },
 }));
 
 import {
   getSafetyBackups,
+  listRestorableBackups,
   parseBackupPreview,
+  readRestorableBackup,
   restoreSafetyBackup,
   runAutoBackup,
   saveBackupToDevice,
@@ -98,6 +102,16 @@ describe("backup schedules", () => {
       name,
     }));
     mocks.listBackups.mockResolvedValue({ files: [] });
+    mocks.readBackup.mockResolvedValue({
+      data: JSON.stringify({
+        app: "penny",
+        version: 6,
+        expenses: [],
+        income: [],
+        presets: [],
+        recurring: [],
+      }),
+    });
   });
 
   afterEach(() => {
@@ -154,16 +168,15 @@ describe("backup schedules", () => {
     expect(mocks.writeBackup).not.toHaveBeenCalled();
   });
 
-  it("asks for a manual backup monthly while public folder access is unavailable", async () => {
+  it("does not interrupt startup with a manual backup prompt when the folder is unavailable", async () => {
     mocks.getDocumentsFolder.mockResolvedValue({ configured: false });
 
-    expect((await runAutoBackup()).manualBackupReminderDue).toBe(true);
+    await expect(runAutoBackup()).resolves.toEqual({
+      dailyRan: true,
+      weeklyRan: false,
+    });
     expect(metadata.lastWeeklyError).toContain("Save to Backup");
-    expect(metadata.lastManualPromptAt).toBe(new Date().toISOString());
-    expect((await runAutoBackup()).manualBackupReminderDue).toBe(false);
-
-    vi.setSystemTime(new Date(Date.now() + 30 * DAY_MS));
-    expect((await runAutoBackup()).manualBackupReminderDue).toBe(true);
+    expect(metadata.lastManualPromptAt).toBeUndefined();
   });
 
   it("uses the monthly manual reminder when a weekly public write fails", async () => {
@@ -173,9 +186,9 @@ describe("backup schedules", () => {
 
     expect(result).toMatchObject({
       weeklyRan: false,
-      manualBackupReminderDue: true,
     });
     expect(metadata.lastWeeklyError).toBe("Public folder unavailable.");
+    expect(metadata.lastManualPromptAt).toBeUndefined();
   });
 
   it("requests folder access from Save to Backup and saves to Penny", async () => {
@@ -209,9 +222,62 @@ describe("backup schedules", () => {
     mocks.chooseDocumentsFolder.mockResolvedValue({ configured: false });
 
     await expect(saveBackupToDevice()).rejects.toThrow(
-      "Allow access to /storage/emulated/0/Penny to save backups.",
+      "Allow access to the Penny folder in internal storage to save backups.",
     );
     expect(mocks.writeBackup).not.toHaveBeenCalled();
+  });
+
+  it("lists only Penny backups after the folder grant and returns cancellation distinctly", async () => {
+    mocks.getDocumentsFolder.mockResolvedValue({ configured: false });
+    mocks.chooseDocumentsFolder.mockResolvedValue({ cancelled: true });
+    await expect(listRestorableBackups()).resolves.toBeNull();
+    expect(mocks.listBackups).not.toHaveBeenCalled();
+
+    mocks.chooseDocumentsFolder.mockResolvedValue({ configured: true });
+    mocks.listBackups.mockResolvedValue({
+      files: [
+        "penny-weekly-2026-01-03-010101001.json",
+        "notes.json",
+        "penny-daily-2026-01-03-010101001.json",
+        "penny-manual-2026-01-02-010101001.json",
+      ],
+    });
+    await expect(listRestorableBackups()).resolves.toEqual([
+      "penny-weekly-2026-01-03-010101001.json",
+      "penny-manual-2026-01-02-010101001.json",
+    ]);
+  });
+
+  it("reads only a listed backup and previews its contents", async () => {
+    const name = "penny-weekly-2026-01-03-010101001.json";
+    mocks.listBackups.mockResolvedValue({ files: [name] });
+    const result = await readRestorableBackup(name);
+
+    expect(mocks.readBackup).toHaveBeenCalledWith({ name });
+    expect(result.preview).toMatchObject({
+      expenses: 0,
+      income: 0,
+      presets: 0,
+      recurring: 0,
+    });
+    await expect(readRestorableBackup("../outside.json")).rejects.toThrow(
+      "Choose a Penny backup file.",
+    );
+    mocks.listBackups.mockResolvedValue({ files: [] });
+    await expect(readRestorableBackup(name)).rejects.toThrow(
+      "That backup is no longer available.",
+    );
+    expect(mocks.readBackup).toHaveBeenCalledOnce();
+  });
+
+  it("rejects malformed data while previewing a listed backup", async () => {
+    const name = "penny-manual-2026-01-02-010101001.json";
+    mocks.listBackups.mockResolvedValue({ files: [name] });
+    mocks.readBackup.mockResolvedValue({ data: "not json" });
+
+    await expect(readRestorableBackup(name)).rejects.toThrow(
+      "This file is not a valid Penny backup.",
+    );
   });
 
   it("previews every data type restored by current and legacy backups", () => {

@@ -13,8 +13,9 @@ import "../styles/app.css";
 import "../features/receipts/receipt.css";
 
 import { tap } from "../shared/haptics";
-import { runAutoBackup, shareBackup } from "../services/backup";
+import { runAutoBackup } from "../services/backup";
 import { rescheduleNotifications } from "../services/notifications";
+import BackupRecoverySheet from "../features/settings/BackupRecoverySheet";
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -48,26 +49,10 @@ export default function App() {
   }, []);
 
   const runScheduledBackups = useCallback(async () => {
-    let result;
     try {
-      result = await runAutoBackup();
+      await runAutoBackup();
     } catch (error) {
       showToast(`Automatic backup failed: ${error.message}`);
-      return;
-    }
-    if (
-      result.manualBackupReminderDue &&
-      window.confirm(
-        "Penny could not make a weekly backup in /sdcard/Penny. Make a manual backup now?",
-      )
-    ) {
-      try {
-        const count = await shareBackup();
-        if (count === null) showToast("Backup cancelled.");
-        else showToast("Shared backup with all Penny data.");
-      } catch (error) {
-        showToast(`Backup failed: ${error.message}`);
-      }
     }
   }, [showToast]);
 
@@ -231,6 +216,8 @@ export default function App() {
             version={version}
             onChanged={changed}
             onEdit={openRow}
+            onAdd={() => setSheet({ type: "pick" })}
+            onRecover={() => setSheet({ type: "recover" })}
             onCategory={(categoryId, selectedMonth) => {
               setHistoryFilters((f) => ({
                 ...f,
@@ -334,6 +321,18 @@ export default function App() {
                   : { type: "expense", expense: null, prefill: preset },
             )
           }
+        />
+      )}
+
+      {sheet?.type === "recover" && (
+        <BackupRecoverySheet
+          onRegisterBackHandler={registerBackHandler}
+          onClose={() => setSheet(null)}
+          onRestored={() => {
+            setSheet(null);
+            changed();
+            showToast("Backup restored.");
+          }}
         />
       )}
 

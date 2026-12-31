@@ -33,10 +33,14 @@ while the app stays closed. **Save to Backup** writes to
 **Share backup** opens Android's share sheet.
 
 Files in `/storage/emulated/0/Penny` remain after uninstall, but the SAF
-permission is revoked; after reinstalling, tap **Save to Backup** again to let
-Penny access the folder. Neither private nor public copies protect against
-device loss or damage, so use **Share backup** to keep an additional copy
-somewhere separate from the phone.
+permission is revoked. After reinstalling, if there are no transactions,
+choose **Used Penny before? Check for a backup** on the Home screen. Penny asks
+you to grant access to the Penny folder, then lists its available backups for
+review before restoring. This check is optional and does not search other
+folders. You can also tap **Save to Backup** to grant access for future weekly
+backups. Neither private nor public copies protect against device loss or
+damage, so use **Share backup** to keep an additional copy somewhere separate
+from the phone.
 
 ## Export
 

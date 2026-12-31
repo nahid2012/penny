@@ -221,7 +221,9 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
         setMsg("Backup cancelled.");
         return;
       }
-      setMsg(`Saved a backup with all Penny data to ${result.path}`);
+      setMsg(
+        "Saved a backup with all Penny data to the Penny folder in internal storage.",
+      );
     }, "backup");
 
   const restore = (e) =>
@@ -513,14 +515,13 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
           </p>
         )}
         <p className="muted">
-          Daily snapshots stay in app-private storage and are deleted if Penny is
-          uninstalled. Weekly and device-saved backups go to /storage/emulated/0/Penny.
-          Tap Save to Backup and allow access if prompted; if the folder is missing,
-          create Penny in Files first. Weekly backups run when Penny opens or resumes.
+          Backup files include all your Penny data and are not encrypted. Share or save
+          them only somewhere you trust.
         </p>
         <p className="muted">
-          Backup files are not encrypted by Penny. They include your financial records, so
-          share or save them only to a destination you trust.
+          Share backup opens Android's share sheet. Save to Backup stores a copy in the
+          Penny folder in internal storage and asks you to grant access to that folder if
+          needed.
         </p>
         {busySection === "backup" && (
           <p className="muted" role="status">
@@ -537,6 +538,21 @@ export default function Settings({ cats = [], presets = [], onChanged }) {
         >
           Save to Backup
         </button>
+        <details className="backup-details">
+          <summary>Backup locations and timing</summary>
+          <p className="muted">
+            Daily copies stay in Penny's private app storage. Penny keeps the newest
+            seven; Android removes them if Penny is uninstalled.
+          </p>
+          <p className="muted">
+            Weekly and manually saved copies go to the Penny folder in internal storage.
+            Penny keeps the newest five weekly copies. If the folder is missing, create
+            Penny in Files first.
+          </p>
+          <p className="muted">
+            Automatic backups run when Penny opens or resumes, not while it is closed.
+          </p>
+        </details>
         <button
           className="btn ghost"
           onClick={() => fileRef.current.click()}

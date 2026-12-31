@@ -12,7 +12,7 @@ const DAILY_BACKUP_LIMIT = 7;
 const WEEKLY_BACKUP_LIMIT = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
-const MANUAL_REMINDER_INTERVAL_MS = 30 * DAY_MS;
+const RESTORABLE_BACKUP_NAME = /^penny-(?:weekly|manual|backup)-[A-Za-z0-9._-]+\.json$/;
 
 function timestamp() {
   const d = new Date();
@@ -31,7 +31,9 @@ export async function saveBackupToDevice() {
     folder = await BackupFolder.chooseDocumentsFolder();
     if (folder.cancelled) return null;
     if (!folder.configured)
-      throw new Error("Allow access to /storage/emulated/0/Penny to save backups.");
+      throw new Error(
+        "Allow access to the Penny folder in internal storage to save backups.",
+      );
   }
   const { data, json } = await backupJson();
   const result = await BackupFolder.writeBackup({
@@ -80,6 +82,36 @@ export async function getBackupStatus() {
 
 export const getBackupFolder = () => BackupFolder.getDocumentsFolder();
 export const chooseBackupFolder = () => BackupFolder.chooseDocumentsFolder();
+
+export async function listRestorableBackups() {
+  let folder = await BackupFolder.getDocumentsFolder();
+  if (!folder.configured) {
+    folder = await BackupFolder.chooseDocumentsFolder();
+    if (folder.cancelled) return null;
+    if (!folder.configured)
+      throw new Error("Choose the Penny folder in internal storage to look for backups.");
+  }
+  const { files } = await BackupFolder.listBackups();
+  return files
+    .filter((name) => RESTORABLE_BACKUP_NAME.test(name))
+    .sort()
+    .reverse();
+}
+
+export async function readRestorableBackup(name) {
+  if (!RESTORABLE_BACKUP_NAME.test(name)) throw new Error("Choose a Penny backup file.");
+  const { files } = await BackupFolder.listBackups();
+  if (!files.includes(name)) throw new Error("That backup is no longer available.");
+
+  const result = await BackupFolder.readBackup({ name });
+  let data;
+  try {
+    data = JSON.parse(result.data);
+  } catch (error) {
+    throw new Error("This file is not a valid Penny backup.", { cause: error });
+  }
+  return { data, preview: parseBackupPreview(data) };
+}
 
 export async function shareBackup() {
   const { data, json } = await backupJson();
@@ -230,28 +262,11 @@ async function pruneWeeklyBackups() {
   }
 }
 
-async function manualBackupReminderDue() {
-  const [lastManualBackupAt, lastManualPromptAt] = await Promise.all([
-    getMeta("lastManualBackupAt"),
-    getMeta("lastManualPromptAt"),
-  ]);
-  const latest = [lastManualBackupAt, lastManualPromptAt]
-    .filter(Boolean)
-    .map((value) => new Date(value).getTime())
-    .filter(Number.isFinite)
-    .sort((a, b) => b - a)[0];
-  if (latest !== undefined && Date.now() - latest < MANUAL_REMINDER_INTERVAL_MS)
-    return false;
-  await setMeta("lastManualPromptAt", new Date().toISOString());
-  return true;
-}
-
 export async function runAutoBackup() {
   const { json } = await backupJson();
   const result = {
     dailyRan: false,
     weeklyRan: false,
-    manualBackupReminderDue: false,
   };
 
   const today = todayLocal();
@@ -298,15 +313,12 @@ export async function runAutoBackup() {
     } else {
       await setMeta(
         "lastWeeklyError",
-        "Tap Save to Backup and allow access to /storage/emulated/0/Penny to enable weekly backups.",
+        "Choose the Penny folder in internal storage with Save to Backup to enable weekly backups.",
       );
     }
   } catch (error) {
-    publicBackupAvailable = false;
     await setMeta("lastWeeklyError", error?.message ?? "Weekly public backup failed.");
   }
 
-  if (!publicBackupAvailable)
-    result.manualBackupReminderDue = await manualBackupReminderDue();
   return result;
 }

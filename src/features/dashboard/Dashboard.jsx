@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   monthSummary,
+  hasTransactions,
   listTransactions,
   listRecurringDue,
   postRecurringAsk,
@@ -19,8 +20,16 @@ import { TransactionRow, Empty, CategoryIcon } from "../../shared/components";
 import { useCountUp } from "../../shared/useCountUp";
 import { CATEGORY_STYLE, CURRENCY } from "../../shared/config";
 import { tap } from "../../shared/haptics";
+import "./dashboard.css";
 
-export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
+export default function Dashboard({
+  version,
+  onEdit,
+  onCategory,
+  onChanged,
+  onAdd,
+  onRecover,
+}) {
   const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
   const [s, setS] = useState(null);
   const [summaryFor, setSummaryFor] = useState({ month: "", version: -1 });
@@ -42,7 +51,15 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
   const [payingEarlyId, setPayingEarlyId] = useState(null);
   const [previousSummary, setPreviousSummary] = useState(null);
   const [previousSummaryError, setPreviousSummaryError] = useState("");
+  const [transactionCheck, setTransactionCheck] = useState({
+    version: -1,
+    hasAny: null,
+    error: "",
+  });
+  const [transactionCheckRetry, setTransactionCheckRetry] = useState(0);
   const previousMonth = useRef(month);
+  const currentTransactionCheck =
+    transactionCheck.version === version ? transactionCheck : { hasAny: null, error: "" };
 
   const currentSummary =
     summaryFor.month === month && summaryFor.version === version ? s : null;
@@ -135,6 +152,27 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
       cancelled = true;
     };
   }, [month, version, dueRetry, summaryRetry, recentRetry]);
+
+  useEffect(() => {
+    let cancelled = false;
+    hasTransactions()
+      .then((hasAny) => {
+        if (!cancelled) setTransactionCheck({ version, hasAny, error: "" });
+      })
+      .catch((error) => {
+        console.error("Failed to check for saved transactions:", error);
+        if (!cancelled) {
+          setTransactionCheck({
+            version,
+            hasAny: null,
+            error: "Could not check for saved transactions.",
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [version, transactionCheckRetry]);
 
   const changeMonth = (delta) => {
     tap();
@@ -400,10 +438,54 @@ export default function Dashboard({ version, onEdit, onCategory, onChanged }) {
           </section>
 
           {currentSummary.count === 0 && currentSummary.incomeCount === 0 ? (
-            <Empty
-              title="Nothing recorded this month"
-              hint="Tap + to add income or an expense, or use ‹ › to look at another month."
-            />
+            <>
+              <Empty
+                title="Nothing recorded this month"
+                hint={
+                  currentTransactionCheck.hasAny === false
+                    ? "Add an expense, itemized receipt, or income to get started."
+                    : "Use ‹ › to look at another month, or tap + to add a transaction."
+                }
+              />
+              {currentTransactionCheck.hasAny === false && (
+                <div className="first-run-actions">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => {
+                      tap();
+                      onAdd?.();
+                    }}
+                  >
+                    Add first transaction
+                  </button>
+                  <p className="muted">
+                    Penny works offline. Your data is stored on this device.
+                  </p>
+                  <button
+                    type="button"
+                    className="recovery-link"
+                    onClick={() => onRecover?.()}
+                  >
+                    Used Penny before? Check for a backup
+                  </button>
+                </div>
+              )}
+              {currentTransactionCheck.error && (
+                <div>
+                  <p className="error" role="alert">
+                    {currentTransactionCheck.error}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    onClick={() => setTransactionCheckRetry((retry) => retry + 1)}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <>
               {currentSummary.byCategory.length > 0 && (

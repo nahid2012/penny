@@ -58,6 +58,10 @@ const receipt = (over = {}) => ({
 });
 
 describe("receipts", () => {
+  it("reports whether the database contains transactions", async () => {
+    expect(await db.hasTransactions()).toBe(true);
+  });
+
   it("keeps old expenses after the upgrade", async () => {
     const rows = await db.listExpenses();
     expect(rows).toHaveLength(2);
@@ -516,5 +520,21 @@ describe("receipts", () => {
     });
     electricity = (await db.listRecurring()).find((item) => item.title === "Electricity");
     expect(electricity.defaultAmountMinor).toBeNull();
+  });
+
+  it("reports no transactions after all transaction data is cleared", async () => {
+    const backup = await db.exportAll();
+    try {
+      await db.importAll({
+        ...backup,
+        expenses: [],
+        income: [],
+        presets: [],
+        recurring: [],
+      });
+      expect(await db.hasTransactions()).toBe(false);
+    } finally {
+      await db.importAll(backup);
+    }
   });
 });
